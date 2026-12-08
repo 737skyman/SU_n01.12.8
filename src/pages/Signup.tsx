@@ -7,7 +7,7 @@ import type { Gender } from '../lib/types'
 
 const thisYear = new Date().getFullYear()
 
-const schoolOpt = (s: { name: string; region: string }): Option => ({ value: s.name, sub: s.region })
+const schoolOpt = (s: { name: string }): Option => ({ value: s.name })
 const ALL_SCHOOL_OPTS = ALL_SCHOOLS.map(schoolOpt)
 const CAPITAL_OPTS = ALL_SCHOOLS.filter((s) => CAPITAL_REGIONS.includes(s.region)).map(schoolOpt)
 const DEPT_OPTS = DEPARTMENTS.map((d) => ({ value: d }))

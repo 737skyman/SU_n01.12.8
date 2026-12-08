@@ -6,23 +6,17 @@ import Signup from './pages/Signup'
 import Verify from './pages/Verify'
 import TeamPage from './pages/TeamPage'
 import HomePage from './pages/HomePage'
+import CalendarPage from './pages/CalendarPage'
 import Join from './pages/Join'
 import MatchPage from './pages/MatchPage'
-import PlanPage from './pages/PlanPage'
 import ChatPage from './pages/ChatPage'
+import ChatList from './pages/ChatList'
 import { useApp } from './lib/store'
 
 /** 가입(학교 인증)을 마친 사람만 들어올 수 있는 화면 */
 function RequireUser({ children }: { children: ReactElement }) {
   const { user } = useApp()
   if (!user?.verified) return <Navigate to="/signup" replace />
-  return children
-}
-
-/** 매칭이 성사된 사람만 들어올 수 있는 화면 */
-function RequireMatch({ children }: { children: ReactElement }) {
-  const { match } = useApp()
-  if (match?.status !== 'accepted') return <Navigate to="/match" replace />
   return children
 }
 
@@ -35,10 +29,14 @@ export default function App() {
         <Route path="/verify" element={<Verify />} />
         <Route path="/join/:code" element={<Join />} />
         <Route path="/home" element={<RequireUser><HomePage /></RequireUser>} />
-        <Route path="/team" element={<RequireUser><TeamPage /></RequireUser>} />
+        <Route path="/team" element={<Navigate to="/team/new" replace />} />
+        <Route path="/team/:id" element={<RequireUser><TeamPage /></RequireUser>} />
         <Route path="/match" element={<RequireUser><MatchPage /></RequireUser>} />
-        <Route path="/plan" element={<RequireUser><RequireMatch><PlanPage /></RequireMatch></RequireUser>} />
-        <Route path="/chat" element={<RequireUser><RequireMatch><ChatPage /></RequireMatch></RequireUser>} />
+        <Route path="/match/:id" element={<RequireUser><MatchPage /></RequireUser>} />
+        <Route path="/calendar" element={<RequireUser><CalendarPage /></RequireUser>} />
+        <Route path="/plan" element={<Navigate to="/chat" replace />} />
+        <Route path="/chat" element={<RequireUser><ChatList /></RequireUser>} />
+        <Route path="/chat/:id" element={<RequireUser><ChatPage /></RequireUser>} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>

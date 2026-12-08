@@ -1,26 +1,30 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import { QRCodeSVG } from 'qrcode.react'
-import { addDemoFriend, createTeam, inviteLink, leaveTeam, TEAM_SIZE, teamFull, useApp } from '../lib/store'
+import { addDemoFriend, createTeam, inviteLink, leaveTeam, TEAM_SIZE, teamById, teamFull, useApp } from '../lib/store'
 
 export default function TeamPage() {
-  const { team, user } = useApp()
+  const { user } = useApp()
+  const { id } = useParams()
+  const nav = useNavigate()
+  const team = teamById(id)
   const [name, setName] = useState('')
   const [intro, setIntro] = useState('')
   const [copied, setCopied] = useState(false)
   const [leaving, setLeaving] = useState(false)
 
+  if (id !== 'new' && !team) return <Navigate to="/home" replace />
   if (!team) {
     return (
       <form
         className="page"
         onSubmit={(e) => {
           e.preventDefault()
-          if (name.trim()) createTeam(name.trim(), intro.trim())
+          if (name.trim()) nav(`/team/${createTeam(name.trim(), intro.trim())}`, { replace: true })
         }}
       >
-        <h2>3명 팀 만들기</h2>
-        <p className="muted small">팀을 만들면 친구에게 보낼 초대 링크와 QR이 생겨요.</p>
+        <h2>새 과팅 팀 만들기</h2>
+        <p className="muted small">과팅마다 함께 갈 친구 2명과 팀을 새로 짜요. 팀을 만들면 초대 링크와 QR이 생겨요.</p>
         <label>팀 이름<input value={name} onChange={(e) => setName(e.target.value)} placeholder={`예: ${user!.dept} 동기들`} maxLength={15} /></label>
         <label>한 줄 소개<textarea value={intro} onChange={(e) => setIntro(e.target.value)} placeholder="어떤 분위기의 팀인지 적어 주세요" maxLength={80} rows={3} /></label>
         <button className="btn primary big" disabled={!name.trim()}>팀 만들기</button>
@@ -69,13 +73,13 @@ export default function TeamPage() {
             <div className="code-line">초대 코드 <b>{team.code}</b></div>
             <button className="btn primary" onClick={share}>{copied ? '링크 복사됨!' : '초대 링크 보내기'}</button>
           </div>
-          <button className="btn ghost" onClick={addDemoFriend}>시연용: 친구가 링크로 들어온 것처럼 하기</button>
+          <button className="btn ghost" onClick={() => addDemoFriend(team.id)}>시연용: 친구가 링크로 들어온 것처럼 하기</button>
         </>
       ) : (
         <div className="card soft center">
           <b>팀 완성! 🎉</b>
           <p className="small muted">이제 상대 팀을 찾아볼까요?</p>
-          <Link className="btn primary big" to="/match">상대 팀 찾기</Link>
+          <Link className="btn primary big" to={`/match/${team.id}`}>상대 팀 찾기</Link>
         </div>
       )}
 
@@ -84,7 +88,7 @@ export default function TeamPage() {
           <b>정말 팀에서 나갈까요?</b>
           <div className="row">
             <button className="btn ghost" onClick={() => setLeaving(false)}>취소</button>
-            <button className="btn primary" onClick={leaveTeam}>나가기</button>
+            <button className="btn primary" onClick={() => { leaveTeam(team.id); nav('/home') }}>나가기</button>
           </div>
         </div>
       ) : (

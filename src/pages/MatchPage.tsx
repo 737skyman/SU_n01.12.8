@@ -1,19 +1,54 @@
-import { useState } from 'react'
-import { Link } from 'react-router-dom'
-import { cancelMatch, opponentById, opponents, requestMatch, teamFull, useApp } from '../lib/store'
+import { useEffect, useRef, useState } from 'react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import { affiliations, cancelMatch, opponentById, opponents, requestMatch, teamById, teamFull, teamStatus, useApp } from '../lib/store'
 
 type Filter = 'all' | 'other' | 'same'
 
+/** /match: 어느 팀으로 신청할지 고르기 · /match/:id: 그 팀으로 상대 팀 찾기 */
 export default function MatchPage() {
-  const { team, match, user } = useApp()
+  const { id } = useParams()
+  return id ? <FindOpponent teamId={id} /> : <PickTeam />
+}
+
+function PickTeam() {
+  const { teams = [] } = useApp()
+  const ready = teams.filter((t) => teamFull(t) && t.match?.status !== 'accepted')
+  return (
+    <div className="page">
+      <h2>어느 팀으로 신청할까요?</h2>
+      {ready.length === 0 && <p className="muted small">상대 팀을 찾을 수 있는 팀이 없어요. 3명이 모인 팀이 있어야 해요.</p>}
+      {ready.map((t) => (
+        <Link key={t.id} className="card list-card" to={`/match/${t.id}`}>
+          <div><b>{t.name}</b><div className="small muted">{t.members.map((m) => m.name).join(', ')}</div></div>
+          <span className="small muted">{teamStatus(t)} ›</span>
+        </Link>
+      ))}
+      <Link className="btn ghost" to="/team/new">+ 새 과팅 팀 만들기</Link>
+    </div>
+  )
+}
+
+function FindOpponent({ teamId }: { teamId: string }) {
+  const { user } = useApp()
+  const team = teamById(teamId)
+  const match = team?.match
   const [filter, setFilter] = useState<Filter>('all')
+  const nav = useNavigate()
+  const prev = useRef(match?.status)
+  // 기다리던 중 매칭이 성사되면 바로 그 과팅의 단체 채팅방으로 이동
+  useEffect(() => {
+    if (prev.current === 'requested' && match?.status === 'accepted') nav(`/chat/${teamId}`)
+    prev.current = match?.status
+  }, [match?.status, nav, teamId])
+
+  if (!team) return <PickTeam />
 
   if (!teamFull(team)) {
     return (
       <div className="page center">
         <h2>먼저 3명 팀을 완성해 주세요</h2>
         <p className="muted small">팀원이 모두 모이면 상대 팀에 매칭을 신청할 수 있어요.</p>
-        <Link className="btn primary" to="/team">팀 화면으로</Link>
+        <Link className="btn primary" to={`/team/${team.id}`}>팀 화면으로</Link>
       </div>
     )
   }
@@ -26,15 +61,14 @@ export default function MatchPage() {
           <>
             <div className="spinner" />
             <h2>'{op.name}' 팀의 답을 기다리는 중…</h2>
-            <p className="muted small">상대 팀 3명 중 한 명이 수락하면 매칭돼요.</p>
-            <button className="link" onClick={cancelMatch}>신청 취소</button>
+            <p className="muted small">'{team.name}' 팀으로 신청했어요. 상대 팀이 수락하면 바로 채팅방이 열려요.</p>
+            <button className="link" onClick={() => cancelMatch(team.id)}>신청 취소</button>
           </>
         ) : (
           <>
-            <h2>매칭 성공! 🎉</h2>
-            <p className="muted">{op.school} {op.dept} · '{op.name}' 팀</p>
-            <Link className="btn primary big" to="/plan">날짜·장소 정하기</Link>
-            <Link className="btn ghost" to="/chat">단체 채팅 열기</Link>
+            <h2>'{op.name}' 팀과 과팅 중이에요</h2>
+            <div className="aff center-row">{affiliations(op.members, op.school).map((a) => <span key={a}>{a}</span>)}</div>
+            <Link className="btn primary big" to={`/chat/${team.id}`}>단체 채팅방으로</Link>
           </>
         )}
       </div>
@@ -42,12 +76,15 @@ export default function MatchPage() {
   }
 
   const list = opponents().filter((o) =>
-    filter === 'all' ? true : filter === 'same' ? o.school === user!.school : o.school !== user!.school,
+    filter === 'all' ? true : filter === 'same' ? o.members.some((m) => (m.school ?? o.school) === user!.school) : o.members.every((m) => (m.school ?? o.school) !== user!.school),
   )
 
   return (
     <div className="page">
-      <h2>상대 팀 찾기</h2>
+      <div>
+        <h2>상대 팀 찾기</h2>
+        <p className="small muted">'{team.name}' 팀으로 신청해요</p>
+      </div>
       <div className="chips">
         {(['all', 'other', 'same'] as Filter[]).map((f) => (
           <button key={f} className={filter === f ? 'on' : ''} onClick={() => setFilter(f)}>
@@ -62,10 +99,11 @@ export default function MatchPage() {
             <b>{o.name}</b>
             <span className="badge">✓ 인증</span>
           </div>
-          <div className="small muted">{o.school} · {o.dept} · 평균 {o.avgAge}세 · {o.gender === 'F' ? '여' : '남'}</div>
+          <div className="aff">{affiliations(o.members, o.school).map((a) => <span key={a}>{a}</span>)}</div>
+          <div className="small muted">평균 {o.avgAge}세 · {o.gender === 'F' ? '여' : '남'}</div>
           <p>{o.intro}</p>
           <div className="tags">{o.tags.map((t) => <span key={t}>#{t}</span>)}</div>
-          <button className="btn primary" onClick={() => requestMatch(o.id)}>과팅 신청</button>
+          <button className="btn primary" onClick={() => requestMatch(team.id, o.id)}>과팅 신청</button>
         </div>
       ))}
     </div>

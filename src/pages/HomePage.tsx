@@ -1,13 +1,28 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { finishMatch, fmtDate, opponentById, TEAM_SIZE, teamFull, useApp } from '../lib/store'
+import { affiliations, finishMatch, fmtDate, opponentById, teamColor, teamFull, teamStatus, useApp } from '../lib/store'
+import type { Team } from '../lib/types'
 
-/** 인증 후 처음 보는 메인 화면. 팀·매칭·약속 상태를 한눈에 보고 다음 할 일로 이동 */
+/** 다음에 할 일 버튼 (팀 상태에 따라) */
+function nextAction(t: Team): { to: string; label: string } {
+  if (!teamFull(t)) return { to: `/team/${t.id}`, label: '친구 초대하기' }
+  if (!t.match) return { to: `/match/${t.id}`, label: '상대 팀 찾기' }
+  if (t.match.status === 'requested') return { to: `/match/${t.id}`, label: '신청 현황 보기' }
+  return { to: `/chat/${t.id}`, label: t.match.plan ? '단체 채팅방' : '채팅방에서 약속 투표' }
+}
+
+/** 정렬: 약속 확정(가까운 순) → 진행 중 → 팀 모으는 중 */
+function rank(t: Team) {
+  if (t.match?.plan?.confirmedAt) return new Date(t.match.plan.confirmedAt).getTime()
+  if (t.match) return 1e15
+  return 2e15
+}
+
+/** 인증 후 처음 보는 메인 화면. 진행 중인 과팅들을 카드로 보고 다음 할 일로 이동 */
 export default function HomePage() {
-  const { user, team, match, history = [] } = useApp()
-  const [ending, setEnding] = useState(false)
-  const op = opponentById(match?.opponentId)
-  const confirmed = match?.plan?.confirmedAt
+  const { user, teams = [], history = [] } = useApp()
+  const [ending, setEnding] = useState<string>()
+  const sorted = [...teams].sort((a, b) => rank(a) - rank(b))
 
   return (
     <div className="page">
@@ -16,61 +31,40 @@ export default function HomePage() {
         <p className="muted small">{user!.school} · {user!.dept} · {String(user!.admissionYear).slice(2)}학번</p>
       </div>
 
-      {/* 다가오는 약속이 있으면 맨 위에 */}
-      {confirmed && op && (
-        <div className="card soft">
-          <span className="small muted">다가오는 과팅</span>
-          <div className="big-text">{fmtDate(confirmed)}</div>
-          <div>{match!.plan!.confirmedPlace} · '{op.name}' 팀</div>
-          <div className="row">
-            <Link className="btn primary" to="/chat">단체 채팅</Link>
-            {!ending ? (
-              <button className="btn ghost" onClick={() => setEnding(true)}>과팅 마치기</button>
-            ) : (
-              <button className="btn ghost" onClick={() => { finishMatch(); setEnding(false) }}>정말 마치기</button>
-            )}
-          </div>
-        </div>
-      )}
+      <div className="team-head"><b>내 과팅 {teams.length > 0 && <span className="muted">{teams.length}</span>}</b></div>
+      {teams.length === 0 && <p className="muted small">아직 진행 중인 과팅이 없어요. 함께 갈 친구 2명과 팀을 만들어 보세요.</p>}
 
-      {/* 내 팀 */}
-      <div className="card">
-        <div className="team-head"><b>내 팀</b>{team && <span className="small muted">{team.members.length}/{TEAM_SIZE}명</span>}</div>
-        {!team ? (
-          <>
-            <p className="muted small">아직 팀이 없어요. 친구 2명과 3명 팀을 만들어 보세요.</p>
-            <Link className="btn primary" to="/team">새 팀 만들기</Link>
-          </>
-        ) : (
-          <>
-            <div>{team.name}</div>
-            <div className="small muted">{team.members.map((m) => m.name).join(', ')}</div>
-            {!teamFull(team) ? (
-              <Link className="btn primary" to="/team">친구 초대하기</Link>
-            ) : !match ? (
-              <Link className="btn primary" to="/match">상대 팀 찾기</Link>
-            ) : null}
-          </>
-        )}
-      </div>
-
-      {/* 진행 중인 매칭 (약속 확정 전) */}
-      {match && !confirmed && op && (
-        <div className="card">
-          <b>진행 중인 과팅</b>
-          <div>'{op.name}' 팀 · {op.school}</div>
-          {match.status === 'requested' ? (
-            <Link className="btn ghost" to="/match">상대 팀 답 기다리는 중…</Link>
-          ) : (
-            <div className="row">
-              <Link className="btn primary" to="/plan">날짜·장소 정하기</Link>
-              <Link className="btn ghost" to="/chat">채팅</Link>
+      {sorted.map((t) => {
+        const op = opponentById(t.match?.opponentId)
+        const accepted = t.match?.status === 'accepted'
+        const confirmed = t.match?.plan?.confirmedAt
+        const act = nextAction(t)
+        return (
+          <div key={t.id} className={'card colored' + (confirmed ? ' soft' : '')} style={{ '--c': teamColor(t) } as React.CSSProperties}>
+            <div className="team-head">
+              <b><span className="chip-color" />{t.name}{accepted && op ? ` × ${op.name}` : ''}</b>
             </div>
-          )}
-        </div>
-      )}
+            <div className="small muted">{t.members.map((m) => m.name).join(', ')}</div>
+            {op && accepted && <div className="aff">{affiliations(op.members, op.school).map((a) => <span key={a}>{a}</span>)}</div>}
+            {confirmed ? (
+              <div><span className="big-text">{fmtDate(confirmed)}</span><div className="small">{t.match!.plan!.confirmedPlace}</div></div>
+            ) : (
+              <div className="small">{teamStatus(t)}</div>
+            )}
+            <div className="row">
+              <Link className="btn primary" to={act.to}>{act.label}</Link>
+              {confirmed && (ending === t.id ? (
+                <button className="btn ghost" onClick={() => { finishMatch(t.id); setEnding(undefined) }}>정말 마치기</button>
+              ) : (
+                <button className="btn ghost" onClick={() => setEnding(t.id)}>과팅 마치기</button>
+              ))}
+            </div>
+          </div>
+        )
+      })}
 
-      {/* 지난 과팅 */}
+      <Link className="btn ghost big" to="/team/new">+ 새 과팅 팀 만들기</Link>
+
       <div className="card">
         <b>지난 과팅</b>
         {history.length === 0 ? (
@@ -79,8 +73,8 @@ export default function HomePage() {
           <ul className="history">
             {history.map((h) => (
               <li key={h.endedAt}>
-                <span>'{h.opponentName}' 팀 <span className="muted small">{h.opponentSchool}</span></span>
-                <span className="muted small">{h.at ? fmtDate(h.at) : '약속 전 종료'}</span>
+                <span>{h.teamName ? `${h.teamName} × ` : ''}'{h.opponentName}' <span className="muted small">{h.opponentSchool}</span></span>
+                <span className="muted small nowrap">{h.at ? fmtDate(h.at) : '약속 전 종료'}</span>
               </li>
             ))}
           </ul>
