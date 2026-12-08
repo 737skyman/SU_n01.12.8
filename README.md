@@ -29,6 +29,7 @@
 npm install
 npm run dev      # http://localhost:5173
 npm run build    # dist/ 폴더가 배포용 결과물
+VITE_PREVIEW=1 npm run build   # 나만 보는 Claude 비공개 미리보기용 (주소 대신 메모리로 화면 이동)
 ```
 
 ## 표시해 둔 가정

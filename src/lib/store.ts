@@ -28,7 +28,11 @@ const listeners = new Set<() => void>()
 
 function set(next: AppState) {
   state = next
-  localStorage.setItem(KEY, JSON.stringify(state))
+  try {
+    localStorage.setItem(KEY, JSON.stringify(state))
+  } catch {
+    /* 저장이 막힌 환경(예: 미리보기 창)에서는 메모리에만 보관 */
+  }
   listeners.forEach((l) => l())
 }
 
@@ -246,6 +250,10 @@ export function reportAndBlock(opponentId: string, reason: string) {
 // ───────────── 초기화 ─────────────
 
 export function resetAll() {
-  localStorage.removeItem(KEY)
+  try {
+    localStorage.removeItem(KEY)
+  } catch {
+    /* 무시 */
+  }
   set({ blocked: [], reports: [] })
 }

@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { resetAll, useApp } from '../lib/store'
 
@@ -5,6 +6,7 @@ export default function Layout() {
   const { user, match } = useApp()
   const nav = useNavigate()
   const matched = match?.status === 'accepted'
+  const [sure, setSure] = useState(false)
   return (
     <div className="shell">
       <div className="demo-banner">
@@ -12,13 +14,17 @@ export default function Layout() {
         <button
           className="link"
           onClick={() => {
-            if (confirm('시연 데이터를 모두 지우고 처음부터 시작할까요?')) {
-              resetAll()
-              nav('/')
+            if (!sure) {
+              setSure(true)
+              setTimeout(() => setSure(false), 3000)
+              return
             }
+            setSure(false)
+            resetAll()
+            nav('/')
           }}
         >
-          처음부터
+          {sure ? '한 번 더 누르면 초기화' : '처음부터'}
         </button>
       </div>
       <header className="top">
