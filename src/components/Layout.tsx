@@ -1,10 +1,12 @@
 import { useState } from 'react'
-import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { resetAll, useApp } from '../lib/store'
 
 export default function Layout() {
   const { user } = useApp()
   const nav = useNavigate()
+  // 채팅방 안에서는 아래 탭을 숨겨 입력창이 가려지지 않게 함 (뒤로가기 ‹ 로 목록 이동)
+  const inRoom = /^\/chat\/.+/.test(useLocation().pathname)
   const [sure, setSure] = useState(false)
   return (
     <div className="shell">
@@ -28,12 +30,12 @@ export default function Layout() {
       </div>
       <header className="top">
         <Link to={user?.verified ? '/home' : '/'} className="logo">과팅</Link>
-        {user && <span className="me">{user.school} · {user.name} ✓</span>}
+        {user?.verified ? <Link to="/profile" className="me">{user.school} · {user.name} ✓</Link> : user && <span className="me">{user.school} · {user.name} ✓</span>}
       </header>
       <main>
         <Outlet />
       </main>
-      {user?.verified && (
+      {user?.verified && !inRoom && (
         <nav className="tabs">
           <NavLink to="/home">홈</NavLink>
           <NavLink to="/match">매칭</NavLink>

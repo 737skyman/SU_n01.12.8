@@ -7,6 +7,7 @@ import Verify from './pages/Verify'
 import TeamPage from './pages/TeamPage'
 import HomePage from './pages/HomePage'
 import CalendarPage from './pages/CalendarPage'
+import ProfilePage from './pages/ProfilePage'
 import Join from './pages/Join'
 import MatchPage from './pages/MatchPage'
 import ChatPage from './pages/ChatPage'
@@ -33,6 +34,7 @@ export default function App() {
         <Route path="/team/:id" element={<RequireUser><TeamPage /></RequireUser>} />
         <Route path="/match" element={<RequireUser><MatchPage /></RequireUser>} />
         <Route path="/match/:id" element={<RequireUser><MatchPage /></RequireUser>} />
+        <Route path="/profile" element={<RequireUser><ProfilePage /></RequireUser>} />
         <Route path="/calendar" element={<RequireUser><CalendarPage /></RequireUser>} />
         <Route path="/plan" element={<Navigate to="/chat" replace />} />
         <Route path="/chat" element={<RequireUser><ChatList /></RequireUser>} />

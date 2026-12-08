@@ -96,7 +96,7 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--brand); bor
 .msg.me .bubble { background: var(--brand); color: #fff; }
 .msg.system { align-self: center; max-width: 92%; }
 .msg.system .bubble { background: transparent; color: var(--muted); font-size: 12px; text-align: center; }
-.composer { position: fixed; bottom: 64px; left: 50%; transform: translateX(-50%); width: 100%; max-width: 480px; padding: 8px 12px; display: flex; gap: 8px; background: var(--bg); }
+.composer { position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 480px; padding: 8px 12px; padding-bottom: max(8px, env(safe-area-inset-bottom)); border-top: 1px solid var(--line); display: flex; gap: 8px; background: var(--bg); }
 
 .tabs { position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 480px; display: grid; grid-template-columns: repeat(4, 1fr); background: #fff; border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
 .tabs a { text-align: center; padding: 16px 0; text-decoration: none; color: var(--muted); font-size: 14px; font-weight: 600; }
@@ -157,3 +157,20 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--brand); bor
 .aff { display: flex; flex-wrap: wrap; gap: 4px; margin: 3px 0; }
 .aff span { font-size: 12px; font-weight: 600; color: var(--c, var(--brand)); background: color-mix(in srgb, var(--c, var(--brand)) 10%, #fff); border-radius: 6px; padding: 2px 7px; white-space: nowrap; }
 .center-row { justify-content: center; }
+.card.incoming { border: 2px solid var(--brand); }
+.approvals { display: flex; gap: 6px; flex-wrap: wrap; }
+.approvals span { font-size: 13px; background: var(--bg); border-radius: 999px; padding: 4px 10px; color: var(--muted); }
+.approvals span.ok { background: #e6f7ed; color: #1a7f45; font-weight: 600; }
+/* 읽음 표시: 말풍선 옆 작은 숫자, 누르면 누가 읽었는지 */
+.bubble-row { display: flex; align-items: flex-end; gap: 4px; }
+.msg.me .bubble-row { flex-direction: row-reverse; }
+.read { background: none; border: 0; padding: 0 2px; font-size: 11px; color: var(--c, var(--brand)); font-weight: 700; cursor: pointer; white-space: nowrap; }
+.read-list { font-size: 12px; background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; margin-top: 4px; display: flex; flex-direction: column; gap: 4px; }
+.msg.me .read-list { align-self: flex-end; }
+.me { text-decoration: none; }
+.me-card { display: flex; align-items: center; gap: 12px; text-decoration: none; color: inherit; }
+.me-card h2 { margin: 0; }
+.avatar.img { object-fit: cover; padding: 0; }
+.profile-photo { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.file-btn { flex: none; font-size: 14px; }
+.locked { gap: 4px; }

@@ -56,6 +56,7 @@ export const DEMO_OPPONENTS: OpponentTeam[] = [
     avgAge: 22,
     intro: '볼링 내기 한 판 어떠세요? 지는 팀이 음료 쏘기!',
     tags: ['볼링', '운동', '활발'],
+    demoDecline: true, // 시연: 이 팀은 신청을 거절해서 거절 흐름을 볼 수 있음
     members: [
       { id: 'o41', name: '민준', dept: '체육교육과', admissionYear: 2023 },
       { id: 'o42', name: '현우', dept: '체육교육과', admissionYear: 2023 },
