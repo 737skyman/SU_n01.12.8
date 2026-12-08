@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import { QRCodeSVG } from 'qrcode.react'
-import { addDemoFriend, createTeam, inviteLink, leaveTeam, TEAM_SIZE, teamById, teamFull, useApp } from '../lib/store'
+import { addDemoFriend, createTeam, inviteLink, isLeader, leaveTeam, removeMember, TEAM_SIZE, teamById, teamFull, useApp } from '../lib/store'
 
 export default function TeamPage() {
   const { user } = useApp()
@@ -12,6 +12,7 @@ export default function TeamPage() {
   const [intro, setIntro] = useState('')
   const [copied, setCopied] = useState(false)
   const [leaving, setLeaving] = useState(false)
+  const [removing, setRemoving] = useState<string>() // 내보내기 확인 중인 팀원 id
 
   if (id !== 'new' && !team) return <Navigate to="/home" replace />
   if (!team) {
@@ -60,11 +61,23 @@ export default function TeamPage() {
         {Array.from({ length: TEAM_SIZE }, (_, i) => team.members[i]).map((m, i) => (
           <div key={i} className={'slot' + (m ? ' filled' : '')}>
             <div className="avatar">{m ? m.name.slice(0, 1) : '+'}</div>
-            <div className="small">{m ? m.name + (m.isMe ? ' (나)' : '') : '대기 중'}</div>
+            <div className="small">{m ? m.name + (m.isMe ? ' (나)' : '') + (i === 0 ? ' 👑' : '') : '빈자리'}</div>
+            {m && !m.isMe && isLeader(team) && (
+              removing === m.id ? (
+                <button className="link danger" onClick={() => { removeMember(team.id, m.id); setRemoving(undefined) }}>정말 내보내기</button>
+              ) : (
+                <button className="link" onClick={() => setRemoving(m.id)}>교체하기</button>
+              )
+            )}
           </div>
         ))}
       </div>
 
+      {!full && team.match?.status === 'accepted' && (
+        <div className="card soft small">
+          매칭된 상태라 채팅방은 그대로 열려 있어요. 새 팀원이 들어오면 채팅방에 알림이 가고, 지난 대화도 볼 수 있어요.
+        </div>
+      )}
       {!full ? (
         <>
           <div className="card center">
@@ -75,6 +88,8 @@ export default function TeamPage() {
           </div>
           <button className="btn ghost" onClick={() => addDemoFriend(team.id)}>시연용: 친구가 링크로 들어온 것처럼 하기</button>
         </>
+      ) : team.match?.status === 'accepted' ? (
+        <Link className="btn primary big" to={`/chat/${team.id}`}>단체 채팅방으로</Link>
       ) : (
         <div className="card soft center">
           <b>팀 완성! 🎉</b>

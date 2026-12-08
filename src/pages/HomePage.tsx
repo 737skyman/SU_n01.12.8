@@ -6,6 +6,7 @@ import type { Team } from '../lib/types'
 
 /** 다음에 할 일 버튼 (팀 상태에 따라) */
 function nextAction(t: Team): { to: string; label: string } {
+  if (!teamFull(t) && t.match?.status === 'accepted') return { to: `/team/${t.id}`, label: '새 팀원 초대하기' }
   if (!teamFull(t)) return { to: `/team/${t.id}`, label: '친구 초대하기' }
   if (!t.match && t.incoming) return { to: `/match/${t.id}`, label: '받은 신청 보기' }
   if (!t.match) return { to: `/match/${t.id}`, label: '상대 팀 찾기' }

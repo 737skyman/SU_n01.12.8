@@ -185,10 +185,38 @@ export function addDemoFriend(teamId: string) {
     const used = new Set(teams().flatMap((x) => x.members.map((m) => m.name)))
     const name = DEMO_FRIENDS.find((n) => !used.has(n)) ?? DEMO_FRIENDS[t.members.length % DEMO_FRIENDS.length]
     const friend: Member = { id: uid(), name, dept: state.user!.dept, admissionYear: state.user!.admissionYear }
-    return { ...t, members: [...t.members, friend] }
+    // 이미 매칭된 팀이면 채팅방에 새 팀원 소식을 남김 (상대 팀도 봄)
+    const match = t.match?.status === 'accepted'
+      ? { ...t.match, messages: [...t.match.messages, sys(`${name}님이 '${t.name}' 팀에 새로 들어왔어요. 지난 대화도 볼 수 있어요.`)] }
+      : t.match
+    return { ...t, members: [...t.members, friend], match }
   })
-  if (teamFull(teamById(teamId))) demoIncoming(teamId)
+  if (teamFull(teamById(teamId)) && !teamById(teamId)!.match) demoIncoming(teamId)
 }
+
+/** 팀장(팀을 만든 사람)이 팀원을 내보냄 = 교체 준비. 빈자리는 같은 초대 링크로 다시 채움 */
+export function removeMember(teamId: string, memberId: string) {
+  updateTeam(teamId, (t) => {
+    const out = t.members.find((m) => m.id === memberId)
+    if (!out || out.isMe) return t
+    const members = t.members.filter((m) => m.id !== memberId)
+    // 받은 신청 수락 진행 중이면 그 사람의 수락은 지움 (새 팀원이 다시 수락해야 함)
+    const incoming = t.incoming && { ...t.incoming, approvals: t.incoming.approvals.filter((n) => n !== out.name) }
+    let match = t.match
+    if (match?.status === 'accepted') {
+      // 아직 확정 전인 날짜 투표에서는 그 사람의 표를 뺌
+      const plan = match.plan && !match.plan.confirmedAt
+        ? { ...match.plan, voters: match.plan.voters?.map((v) => v.filter((n) => n !== out.name)) }
+        : match.plan
+      match = { ...match, plan, messages: [...match.messages, sys(`${out.name}님이 '${t.name}' 팀에서 빠졌어요. 새 팀원을 초대하는 중이에요.`)] }
+    } else if (match?.status === 'requested') {
+      match = undefined // 신청 대기 중이었다면 3명이 아니게 되므로 신청 취소
+    }
+    return { ...t, members, incoming, match }
+  })
+}
+
+export const isLeader = (t: Team) => !!t.members[0]?.isMe
 
 export function leaveTeam(teamId: string) {
   updateTeam(teamId, () => undefined)
@@ -205,6 +233,7 @@ export function inviteLink(t: Team) {
 
 /** 팀 상태를 한 줄로 */
 export function teamStatus(t: Team): string {
+  if (!teamFull(t) && t.match?.status === 'accepted') return `팀원 교체 중 ${t.members.length}/${TEAM_SIZE}`
   if (!teamFull(t)) return `팀원 모으는 중 ${t.members.length}/${TEAM_SIZE}`
   if (t.incoming && !t.match) return '📩 받은 신청이 있어요'
   if (!t.match) return '상대 팀 찾기 전'

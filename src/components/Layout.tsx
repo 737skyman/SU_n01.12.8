@@ -39,8 +39,8 @@ export default function Layout() {
         <nav className="tabs">
           <NavLink to="/home">홈</NavLink>
           <NavLink to="/match">매칭</NavLink>
-          <NavLink to="/calendar">캘린더</NavLink>
           <NavLink to="/chat">채팅</NavLink>
+          <NavLink to="/calendar">캘린더</NavLink>
         </nav>
       )}
     </div>

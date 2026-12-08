@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
-import { affiliations, opponentById, reportAndBlock, roomMembers, sendMessage, teamById, teamColor, useApp } from '../lib/store'
+import { affiliations, opponentById, reportAndBlock, roomMembers, TEAM_SIZE, sendMessage, teamById, teamColor, useApp } from '../lib/store'
 import { FEEDBACK_URL } from '../lib/data'
 import PlanVote from '../components/PlanVote'
 
@@ -48,6 +48,9 @@ function Room({ teamId }: { teamId: string }) {
         </div>
         <button className="link" onClick={() => setMenu(!menu)}>⋯</button>
       </div>
+      {team.members.length < TEAM_SIZE && (
+        <Link to={`/team/${team.id}`} className="pin vacancy">👤 우리 팀 빈자리 {TEAM_SIZE - team.members.length} · 새 팀원 초대하기 ›</Link>
+      )}
       <PlanVote teamId={teamId} />
       {menu && (
         <div className="card menu">
@@ -59,6 +62,7 @@ function Room({ teamId }: { teamId: string }) {
               <button className="btn primary">신고하고 차단하기</button>
             </form>
           )}
+          <Link to={`/team/${team.id}`}>팀원 관리 (교체·초대)</Link>
           {FEEDBACK_URL && <a href={FEEDBACK_URL} target="_blank" rel="noreferrer">서비스 의견 남기기</a>}
         </div>
       )}

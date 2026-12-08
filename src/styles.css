@@ -174,3 +174,5 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--brand); bor
 .profile-photo { display: flex; flex-direction: column; align-items: center; gap: 10px; }
 .file-btn { flex: none; font-size: 14px; }
 .locked { gap: 4px; }
+.pin.vacancy { position: static; background: #fff4d6; color: #7a5a00; font-weight: 600; text-decoration: none; font-size: 14px; }
+.slot .link { font-size: 12px; padding: 0; }
