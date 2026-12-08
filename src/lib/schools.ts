@@ -178,6 +178,7 @@ export const ALL_SCHOOLS: School[] = RAW.trim()
     const [name, d, region] = line.split('|')
     return { name, domains: d ? d.split(',') : [], region }
   })
+  .sort((a, b) => a.name.localeCompare(b.name, 'ko')) // 가나다 순
 
 /** 수도권(서울·경기·인천): 가입 화면에 바로 보여 줄 학교들 */
 export const CAPITAL_REGIONS = ['서울', '경기', '인천']
