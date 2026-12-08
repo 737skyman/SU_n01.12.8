@@ -16,6 +16,7 @@ export interface User {
 export interface Member {
   id: string
   name: string
+  school?: string // 비어 있으면 팀 대표 학교와 같음
   dept: string
   admissionYear: number
   isMe?: boolean
@@ -30,6 +31,8 @@ export interface Team {
   intro: string
   leaderName: string
   members: Member[]
+  match?: Match // 이 팀의 과팅 (팀 하나당 과팅 하나)
+  color?: string // 채팅방·카드 구분용 색
 }
 
 export interface OpponentTeam {
@@ -54,6 +57,8 @@ export interface ChatMessage {
 
 export interface Plan {
   candidates: string[] // 날짜·시간 후보 (ISO 문자열)
+  voters?: string[][] // 후보별 투표한 사람 이름
+  myVote?: number
   place: string
   confirmedAt?: string
   confirmedPlace?: string
@@ -67,11 +72,19 @@ export interface Match {
 }
 
 export interface PastMeeting {
+  teamName?: string
   opponentName: string
   opponentSchool: string
   at?: string
   place?: string
   endedAt: number
+}
+
+export interface CalEvent {
+  id: string
+  date: string // YYYY-MM-DD (로컬 날짜)
+  time?: string // HH:MM
+  title: string
 }
 
 export interface PendingVerify {
@@ -83,9 +96,9 @@ export interface PendingVerify {
 export interface AppState {
   user?: User
   pendingVerify?: PendingVerify
-  team?: Team
-  match?: Match
+  teams?: Team[] // 내가 속한 팀들 = 진행 중인 과팅들
   blocked: string[] // 차단한 상대 팀 id
   reports: { opponentId: string; reason: string; at: number }[]
   history?: PastMeeting[] // 지난 과팅 기록
+  events?: CalEvent[] // 개인 캘린더 (직접 적는 일정)
 }

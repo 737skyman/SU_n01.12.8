@@ -14,12 +14,12 @@ export const DEMO_OPPONENTS: OpponentTeam[] = [
     members: [
       { id: 'o11', name: '지민', dept: '경영학과', admissionYear: 2023 },
       { id: 'o12', name: '서연', dept: '경영학과', admissionYear: 2023 },
-      { id: 'o13', name: '하은', dept: '경영학과', admissionYear: 2023 },
+      { id: 'o13', name: '하은', school: '이화여자대학교', dept: '경제학과', admissionYear: 2023 },
     ],
   },
   {
     id: 'op2',
-    name: '컴공 야행성',
+    name: '동네 친구들',
     school: '한양대학교',
     dept: '컴퓨터소프트웨어학부',
     gender: 'M',
@@ -28,8 +28,8 @@ export const DEMO_OPPONENTS: OpponentTeam[] = [
     tags: ['방탈출', '게임', '조용한 편'],
     members: [
       { id: 'o21', name: '도윤', dept: '컴퓨터소프트웨어학부', admissionYear: 2022 },
-      { id: 'o22', name: '시우', dept: '컴퓨터소프트웨어학부', admissionYear: 2022 },
-      { id: 'o23', name: '준호', dept: '컴퓨터소프트웨어학부', admissionYear: 2023 },
+      { id: 'o22', name: '시우', school: '건국대학교', dept: '전자공학과', admissionYear: 2022 },
+      { id: 'o23', name: '준호', school: '서울시립대학교', dept: '경영학과', admissionYear: 2023 },
     ],
   },
   {

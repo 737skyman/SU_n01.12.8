@@ -3,9 +3,8 @@ import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { resetAll, useApp } from '../lib/store'
 
 export default function Layout() {
-  const { user, match } = useApp()
+  const { user } = useApp()
   const nav = useNavigate()
-  const matched = match?.status === 'accepted'
   const [sure, setSure] = useState(false)
   return (
     <div className="shell">
@@ -37,10 +36,9 @@ export default function Layout() {
       {user?.verified && (
         <nav className="tabs">
           <NavLink to="/home">홈</NavLink>
-          <NavLink to="/team">팀</NavLink>
           <NavLink to="/match">매칭</NavLink>
-          <NavLink to="/plan" className={matched ? '' : 'off'}>약속</NavLink>
-          <NavLink to="/chat" className={matched ? '' : 'off'}>채팅</NavLink>
+          <NavLink to="/calendar">캘린더</NavLink>
+          <NavLink to="/chat">채팅</NavLink>
         </nav>
       )}
     </div>

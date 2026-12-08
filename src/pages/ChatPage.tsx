@@ -1,12 +1,23 @@
 import { useEffect, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { opponentById, reportAndBlock, sendMessage, useApp } from '../lib/store'
+import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
+import { affiliations, opponentById, reportAndBlock, sendMessage, teamById, teamColor, useApp } from '../lib/store'
 import { FEEDBACK_URL } from '../lib/data'
+import PlanVote from '../components/PlanVote'
 
 export default function ChatPage() {
-  const { match, team } = useApp()
+  const { id = '' } = useParams()
+  useApp() // 데이터가 바뀌면 다시 그리기
+  const team = teamById(id)
+  if (team?.match?.status !== 'accepted') return <Navigate to="/chat" replace />
+  return <Room teamId={id} />
+}
+
+function Room({ teamId }: { teamId: string }) {
+  useApp()
+  const team = teamById(teamId)!
+  const match = team.match!
   const nav = useNavigate()
-  const op = opponentById(match!.opponentId)!
+  const op = opponentById(match.opponentId)!
   const [text, setText] = useState('')
   const [menu, setMenu] = useState(false)
   const [reason, setReason] = useState('')
@@ -15,26 +26,28 @@ export default function ChatPage() {
 
   useEffect(() => {
     end.current?.scrollIntoView({ behavior: 'smooth' })
-  }, [match!.messages.length])
+  }, [match.messages.length])
 
   function report(e: React.FormEvent) {
     e.preventDefault()
     setReported(true)
     setTimeout(() => {
       reportAndBlock(op.id, reason.trim() || '사유 미입력')
-      nav('/match')
+      nav('/chat')
     }, 1500)
   }
 
   return (
-    <div className="page chat">
+    <div className="page chat" style={{ '--c': teamColor(team) } as React.CSSProperties}>
       <div className="chat-head">
-        <div>
-          <b>{team?.name} × {op.name}</b>
-          <div className="small muted">6명 · {match!.plan?.confirmedAt ? '약속 확정됨' : '약속 미정'}</div>
+        <Link to="/chat" className="back" aria-label="채팅 목록">‹</Link>
+        <div className="grow">
+          <b><span className="chip-color" />{team.name} × {op.name}</b>
+          <div className="aff">{affiliations(op.members, op.school).map((a) => <span key={a}>{a}</span>)}</div>
         </div>
         <button className="link" onClick={() => setMenu(!menu)}>⋯</button>
       </div>
+      <PlanVote teamId={teamId} />
       {menu && (
         <div className="card menu">
           {reported ? (
@@ -49,7 +62,7 @@ export default function ChatPage() {
         </div>
       )}
       <div className="messages">
-        {match!.messages.map((m) => (
+        {match.messages.map((m) => (
           <div key={m.id} className={'msg ' + m.side}>
             {m.side === 'them' && <div className="who">{m.author}</div>}
             <div className="bubble">{m.text}</div>
@@ -61,7 +74,7 @@ export default function ChatPage() {
         className="composer"
         onSubmit={(e) => {
           e.preventDefault()
-          if (text.trim()) { sendMessage(text.trim()); setText('') }
+          if (text.trim()) { sendMessage(teamId, text.trim()); setText('') }
         }}
       >
         <input value={text} onChange={(e) => setText(e.target.value)} placeholder="메시지 보내기" />

@@ -8,7 +8,7 @@
  */
 import { useSyncExternalStore } from 'react'
 import { DEMO_FRIENDS, DEMO_OPPONENTS, DEMO_REPLIES } from './data'
-import type { AppState, ChatMessage, Member, PendingVerify, Team, User } from './types'
+import type { AppState, CalEvent, ChatMessage, Match, Member, PendingVerify, Team, User } from './types'
 
 const KEY = 'gwating-demo-v1'
 const TEAM_SIZE = 3
@@ -16,11 +16,21 @@ const TEAM_SIZE = 3
 function load(): AppState {
   try {
     const raw = localStorage.getItem(KEY)
-    if (raw) return JSON.parse(raw) as AppState
+    if (raw) return migrate(JSON.parse(raw))
   } catch {
     /* 저장된 값이 깨졌으면 새로 시작 */
   }
   return { blocked: [], reports: [] }
+}
+
+/** 예전 버전(팀 1개·과팅 1개)으로 저장된 데이터를 새 구조(팀 여러 개)로 옮김 */
+function migrate(s: AppState & { team?: Team; match?: Match }): AppState {
+  if (s.team && !s.teams) {
+    s.teams = [{ ...s.team, match: s.match }]
+  }
+  delete s.team
+  delete s.match
+  return s
 }
 
 let state: AppState = load()
@@ -84,13 +94,40 @@ export function confirmVerify(code: string): boolean {
 }
 
 
-// ───────────── 팀 ─────────────
+// ───────────── 팀 (과팅 하나 = 팀 하나 = 채팅방 하나) ─────────────
 
 function me(): Member {
   const u = state.user!
-  return { id: u.id, name: u.name, dept: u.dept, admissionYear: u.admissionYear, isMe: true }
+  return { id: u.id, name: u.name, school: u.school, dept: u.dept, admissionYear: u.admissionYear, isMe: true }
 }
 
+export const teams = () => state.teams ?? []
+
+/** 과팅(팀)마다 다른 색. 채팅방·카드를 한눈에 구분하려고 씀 */
+export const TEAM_COLORS = ['#5b5bf0', '#e8590c', '#0ca678', '#d6336c', '#1c7ed6', '#f08c00', '#7048e8', '#2b8a3e']
+export function teamColor(t: Team) {
+  if (t.color) return t.color
+  let h = 0
+  for (const c of t.id) h = (h * 31 + c.charCodeAt(0)) >>> 0
+  return TEAM_COLORS[h % TEAM_COLORS.length]
+}
+function nextColor() {
+  const used = new Set(teams().map(teamColor))
+  return TEAM_COLORS.find((c) => !used.has(c)) ?? TEAM_COLORS[teams().length % TEAM_COLORS.length]
+}
+export const teamById = (id?: string) => teams().find((t) => t.id === id)
+
+/** 팀 하나만 바꿔서 저장 */
+function updateTeam(id: string, fn: (t: Team) => Team | undefined) {
+  const next = teams().flatMap((t) => {
+    if (t.id !== id) return [t]
+    const r = fn(t)
+    return r ? [r] : []
+  })
+  set({ ...state, teams: next })
+}
+
+/** 새 과팅을 위한 팀 만들기. 만든 팀 id를 돌려줌 */
 export function createTeam(name: string, intro: string) {
   const u = state.user!
   const team: Team = {
@@ -102,12 +139,16 @@ export function createTeam(name: string, intro: string) {
     gender: u.gender,
     leaderName: u.name,
     members: [me()],
+    color: nextColor(),
   }
-  set({ ...state, team, match: undefined })
+  set({ ...state, teams: [...teams(), team] })
+  return team.id
 }
 
-/** 초대 링크로 들어왔을 때: 링크에 담긴 팀 정보로 합류 (시연 모드에서는 이 기기 안에서만 반영) */
+/** 초대 링크로 들어왔을 때: 그 팀을 내 팀 목록에 추가 (시연 모드에서는 이 기기 안에서만 반영) */
 export function joinTeam(code: string, teamName: string, leaderName: string) {
+  const exist = teams().find((t) => t.code === code)
+  if (exist) return exist.id
   const u = state.user!
   const leader: Member = { id: 'leader-' + code, name: leaderName, dept: u.dept, admissionYear: u.admissionYear }
   const team: Team = {
@@ -119,22 +160,25 @@ export function joinTeam(code: string, teamName: string, leaderName: string) {
     gender: u.gender,
     leaderName,
     members: [leader, me()],
+    color: nextColor(),
   }
-  set({ ...state, team, match: undefined })
+  set({ ...state, teams: [...teams(), team] })
+  return team.id
 }
 
 /** 시연용: 친구 한 명이 초대 링크로 들어온 것처럼 추가 */
-export function addDemoFriend() {
-  const t = state.team
-  if (!t || t.members.length >= TEAM_SIZE) return
-  const used = new Set(t.members.map((m) => m.name))
-  const name = DEMO_FRIENDS.find((n) => !used.has(n)) ?? '친구'
-  const friend: Member = { id: uid(), name, dept: state.user!.dept, admissionYear: state.user!.admissionYear }
-  set({ ...state, team: { ...t, members: [...t.members, friend] } })
+export function addDemoFriend(teamId: string) {
+  updateTeam(teamId, (t) => {
+    if (t.members.length >= TEAM_SIZE) return t
+    const used = new Set(teams().flatMap((x) => x.members.map((m) => m.name)))
+    const name = DEMO_FRIENDS.find((n) => !used.has(n)) ?? DEMO_FRIENDS[t.members.length % DEMO_FRIENDS.length]
+    const friend: Member = { id: uid(), name, dept: state.user!.dept, admissionYear: state.user!.admissionYear }
+    return { ...t, members: [...t.members, friend] }
+  })
 }
 
-export function leaveTeam() {
-  set({ ...state, team: undefined, match: undefined })
+export function leaveTeam(teamId: string) {
+  updateTeam(teamId, () => undefined)
 }
 
 export const teamFull = (t?: Team) => !!t && t.members.length >= TEAM_SIZE
@@ -146,10 +190,22 @@ export function inviteLink(t: Team) {
   return `${base}#/join/${t.code}?${q.toString()}`
 }
 
+/** 팀 상태를 한 줄로 */
+export function teamStatus(t: Team): string {
+  if (!teamFull(t)) return `팀원 모으는 중 ${t.members.length}/${TEAM_SIZE}`
+  if (!t.match) return '상대 팀 찾기 전'
+  if (t.match.status === 'requested') return '상대 팀 답 기다리는 중'
+  if (t.match.plan?.confirmedAt) return `약속 확정 ${fmtDate(t.match.plan.confirmedAt)}`
+  if (t.match.plan) return '약속 투표 중'
+  return '매칭 완료 · 약속 정하기 전'
+}
+
 // ───────────── 매칭 ─────────────
 
+/** 신청할 수 있는 상대 팀: 차단한 팀과, 내 다른 팀이 이미 만나고 있는 팀은 뺌 */
 export function opponents() {
-  return DEMO_OPPONENTS.filter((o) => !state.blocked.includes(o.id))
+  const busy = new Set(teams().map((t) => t.match?.opponentId).filter(Boolean))
+  return DEMO_OPPONENTS.filter((o) => !state.blocked.includes(o.id) && !busy.has(o.id))
 }
 
 export function opponentById(id?: string) {
@@ -160,63 +216,101 @@ function sys(text: string): ChatMessage {
   return { id: uid(), author: '안내', side: 'system', text, at: Date.now() }
 }
 
-export function requestMatch(opponentId: string) {
-  set({ ...state, match: { opponentId, status: 'requested', messages: [] } })
+function updateMatch(teamId: string, fn: (m: Match) => Match | undefined) {
+  updateTeam(teamId, (t) => (t.match ? { ...t, match: fn(t.match) } : t))
+}
+
+export function requestMatch(teamId: string, opponentId: string) {
+  updateTeam(teamId, (t) => ({ ...t, match: { opponentId, status: 'requested', messages: [] } }))
   // 시연 모드: 상대 팀이 2초 뒤 자동 수락
   setTimeout(() => {
-    const m = state.match
-    if (!m || m.opponentId !== opponentId) return
     const op = opponentById(opponentId)!
-    set({
-      ...state,
-      match: {
-        ...m,
-        status: 'accepted',
-        messages: [sys(`'${op.name}' 팀과 매칭됐어요! 6명 단체 채팅방이 열렸어요.`)],
-      },
-    })
+    updateMatch(teamId, (m) =>
+      m.opponentId !== opponentId || m.status !== 'requested'
+        ? m
+        : { ...m, status: 'accepted', messages: [sys(`'${op.name}' 팀과 매칭됐어요! 6명 단체 채팅방이 열렸어요.`)] },
+    )
   }, 2000)
 }
 
-export function cancelMatch() {
-  set({ ...state, match: undefined })
+export function cancelMatch(teamId: string) {
+  updateTeam(teamId, (t) => ({ ...t, match: undefined }))
 }
 
-/** 과팅을 마치고 기록에 남김. 팀은 그대로 두어 다음 과팅에 다시 쓸 수 있음 */
-export function finishMatch() {
-  const m = state.match
-  if (!m) return
+/** 과팅을 마치고 기록에 남김. 과팅마다 팀을 새로 짜므로 팀도 함께 정리 */
+export function finishMatch(teamId: string) {
+  const t = teamById(teamId)
+  const m = t?.match
+  if (!t || !m) return
   const op = opponentById(m.opponentId)
   const past = {
     opponentName: op?.name ?? '상대 팀',
     opponentSchool: op?.school ?? '',
+    teamName: t.name,
     at: m.plan?.confirmedAt,
     place: m.plan?.confirmedPlace,
     endedAt: Date.now(),
   }
-  set({ ...state, match: undefined, history: [past, ...(state.history ?? [])] })
+  set({ ...state, teams: teams().filter((x) => x.id !== teamId), history: [past, ...(state.history ?? [])] })
 }
 
-// ───────────── 약속 잡기 ─────────────
+// ───────────── 약속 투표 ─────────────
 
-export function proposePlan(candidates: string[], place: string) {
-  const m = state.match!
-  const text = `약속 후보를 보냈어요: ${candidates.map(fmtDate).join(', ')} / 장소: ${place}`
-  set({ ...state, match: { ...m, plan: { candidates, place }, messages: [...m.messages, sys(text)] } })
-  // 시연 모드: 상대 팀이 1.5초 뒤 첫 번째 후보를 고름
+/** 약속 투표 열기: 날짜 후보(최대 3개)와 장소를 올림 */
+export function proposePlan(teamId: string, candidates: string[], place: string) {
+  const text = `${state.user!.name}님이 약속 투표를 열었어요 · 장소: ${place}`
+  updateMatch(teamId, (m) => ({
+    ...m,
+    plan: { candidates, place, voters: candidates.map(() => []) },
+    messages: [...m.messages, sys(text)],
+  }))
+}
+
+/** 내가 후보 하나에 투표. 시연 모드: 나머지 5명이 잠시 뒤 자동으로 투표하고, 가장 많은 표를 받은 시간으로 확정 */
+export function vote(teamId: string, index: number) {
+  const t = teamById(teamId)!
+  const p = t.match!.plan!
+  if (p.confirmedAt) return
+  const meName = state.user!.name
+  const firstVote = p.myVote === undefined
+  updateMatch(teamId, (m) => ({
+    ...m,
+    plan: {
+      ...m.plan!,
+      myVote: index,
+      voters: m.plan!.voters!.map((v, i) => (i === index ? [...v.filter((n) => n !== meName), meName] : v.filter((n) => n !== meName))),
+    },
+  }))
+  if (!firstVote) return
+
+  const op = opponentById(t.match!.opponentId)!
+  const others = [...t.members.filter((x) => !x.isMe).map((x) => x.name), ...op.members.map((x) => x.name)]
   setTimeout(() => {
-    const cur = state.match
-    if (!cur?.plan || cur.plan.confirmedAt) return
-    const at = cur.plan.candidates[0]
-    set({
-      ...state,
-      match: {
-        ...cur,
-        plan: { ...cur.plan, confirmedAt: at, confirmedPlace: cur.plan.place },
-        messages: [...cur.messages, sys(`약속 확정! ${fmtDate(at)} · ${cur.plan.place}`)],
-      },
+    updateMatch(teamId, (m) => {
+      const plan = m.plan
+      if (!plan || plan.confirmedAt) return m
+      const v = plan.voters!.map((x) => [...x])
+      // 시연: 대부분 내가 고른 시간에, 한 명은 다른 후보에 투표
+      others.forEach((name, k) => {
+        const pick = k === others.length - 1 && v.length > 1 ? (plan.myVote! + 1) % v.length : plan.myVote!
+        v[pick].push(name)
+      })
+      let best = 0
+      v.forEach((x, i) => { if (x.length > v[best].length) best = i })
+      const at = plan.candidates[best]
+      return {
+        ...m,
+        plan: { ...plan, voters: v, confirmedAt: at, confirmedPlace: plan.place },
+        messages: [...m.messages, sys(`6명 투표 완료! 약속 확정: ${fmtDate(at)} · ${plan.place}`)],
+      }
     })
-  }, 1500)
+  }, 1800)
+}
+
+/** 팀원들의 학교·학과를 겹치지 않게 모음. 한 팀에 2~3개 학교가 섞일 수 있음 */
+export function affiliations(members: Member[], fallbackSchool: string): string[] {
+  const short = (s: string) => s.replace('대학교', '대')
+  return [...new Set(members.map((m) => `${short(m.school ?? fallbackSchool)} ${m.dept}`))]
 }
 
 export function fmtDate(iso: string) {
@@ -228,26 +322,32 @@ export function fmtDate(iso: string) {
 // ───────────── 채팅 ─────────────
 
 let replyIdx = 0
-export function sendMessage(text: string) {
-  const m = state.match!
+export function sendMessage(teamId: string, text: string) {
   const mine: ChatMessage = { id: uid(), author: state.user!.name, side: 'me', text, at: Date.now() }
-  set({ ...state, match: { ...m, messages: [...m.messages, mine] } })
+  updateMatch(teamId, (m) => ({ ...m, messages: [...m.messages, mine] }))
   // 시연 모드: 상대 팀원이 자동으로 답장
-  const op = opponentById(m.opponentId)!
+  const op = opponentById(teamById(teamId)!.match!.opponentId)!
   setTimeout(() => {
-    const cur = state.match
-    if (!cur) return
-    const who = op.members[replyIdx % op.members.length].name
     const reply: ChatMessage = {
       id: uid(),
-      author: who,
+      author: op.members[replyIdx % op.members.length].name,
       side: 'them',
       text: DEMO_REPLIES[replyIdx % DEMO_REPLIES.length],
       at: Date.now(),
     }
     replyIdx++
-    set({ ...state, match: { ...cur, messages: [...cur.messages, reply] } })
+    updateMatch(teamId, (m) => ({ ...m, messages: [...m.messages, reply] }))
   }, 1200)
+}
+
+// ───────────── 개인 캘린더 (직접 적는 일정, 다른 앱과 연동 없음) ─────────────
+
+export function addEvent(e: Omit<CalEvent, 'id'>) {
+  set({ ...state, events: [...(state.events ?? []), { ...e, id: uid() }] })
+}
+
+export function removeEvent(id: string) {
+  set({ ...state, events: (state.events ?? []).filter((e) => e.id !== id) })
 }
 
 // ───────────── 신고·차단 ─────────────
@@ -257,7 +357,7 @@ export function reportAndBlock(opponentId: string, reason: string) {
     ...state,
     blocked: [...state.blocked, opponentId],
     reports: [...state.reports, { opponentId, reason, at: Date.now() }],
-    match: state.match?.opponentId === opponentId ? undefined : state.match,
+    teams: teams().map((t) => (t.match?.opponentId === opponentId ? { ...t, match: undefined } : t)),
   })
 }
 
