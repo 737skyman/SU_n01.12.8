@@ -11,6 +11,8 @@ export interface User {
   gender: Gender
   email: string
   verified: boolean
+  photo?: string // 프로필 사진 (작게 줄인 이미지 데이터)
+  bio?: string // 한 줄 소개
 }
 
 export interface Member {
@@ -33,6 +35,14 @@ export interface Team {
   members: Member[]
   match?: Match // 이 팀의 과팅 (팀 하나당 과팅 하나)
   color?: string // 채팅방·카드 구분용 색
+  incoming?: IncomingRequest // 다른 팀이 우리 팀에 보낸 과팅 신청
+  declinedBy?: string[] // 우리 신청을 거절한 상대 팀 (다시 안 보이게)
+}
+
+/** 받은 신청: 우리 팀 3명이 모두 수락해야 매칭됨 */
+export interface IncomingRequest {
+  opponentId: string
+  approvals: string[] // 수락한 우리 팀원 이름
 }
 
 export interface OpponentTeam {
@@ -45,6 +55,7 @@ export interface OpponentTeam {
   intro: string
   tags: string[]
   members: Member[]
+  demoDecline?: boolean // 시연용: 신청하면 거절하는 팀
 }
 
 export interface ChatMessage {
@@ -53,20 +64,21 @@ export interface ChatMessage {
   side: 'me' | 'us' | 'them' | 'system'
   text: string
   at: number
+  readBy?: string[] // 읽은 사람 이름 (보낸 사람 포함)
 }
 
 export interface Plan {
   candidates: string[] // 날짜·시간 후보 (ISO 문자열)
   voters?: string[][] // 후보별 투표한 사람 이름
   myVote?: number
-  place: string
+  place?: string // (예전 데이터용) 장소는 이제 투표에서 정하지 않음
   confirmedAt?: string
   confirmedPlace?: string
 }
 
 export interface Match {
   opponentId: string
-  status: 'requested' | 'accepted'
+  status: 'requested' | 'accepted' | 'rejected'
   plan?: Plan
   messages: ChatMessage[]
 }

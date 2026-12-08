@@ -93,6 +93,18 @@ export function confirmVerify(code: string): boolean {
   return true
 }
 
+/** 프로필 수정. 학교·이메일·출생연도·성별은 인증과 묶여 있어 여기서 바꾸지 않음 */
+export function updateProfile(patch: Partial<Pick<User, 'name' | 'realName' | 'dept' | 'admissionYear' | 'photo' | 'bio'>>) {
+  const user = { ...state.user!, ...patch }
+  // 내가 들어 있는 팀의 내 정보도 함께 바꿈
+  const teams = (state.teams ?? []).map((t) => ({
+    ...t,
+    leaderName: t.members[0]?.isMe ? user.name : t.leaderName,
+    members: t.members.map((m) => (m.isMe ? { ...m, name: user.name, dept: user.dept, admissionYear: user.admissionYear } : m)),
+  }))
+  set({ ...state, user, teams })
+}
+
 
 // ───────────── 팀 (과팅 하나 = 팀 하나 = 채팅방 하나) ─────────────
 
@@ -175,6 +187,7 @@ export function addDemoFriend(teamId: string) {
     const friend: Member = { id: uid(), name, dept: state.user!.dept, admissionYear: state.user!.admissionYear }
     return { ...t, members: [...t.members, friend] }
   })
+  if (teamFull(teamById(teamId))) demoIncoming(teamId)
 }
 
 export function leaveTeam(teamId: string) {
@@ -193,8 +206,10 @@ export function inviteLink(t: Team) {
 /** 팀 상태를 한 줄로 */
 export function teamStatus(t: Team): string {
   if (!teamFull(t)) return `팀원 모으는 중 ${t.members.length}/${TEAM_SIZE}`
+  if (t.incoming && !t.match) return '📩 받은 신청이 있어요'
   if (!t.match) return '상대 팀 찾기 전'
   if (t.match.status === 'requested') return '상대 팀 답 기다리는 중'
+  if (t.match.status === 'rejected') return '신청이 거절됐어요'
   if (t.match.plan?.confirmedAt) return `약속 확정 ${fmtDate(t.match.plan.confirmedAt)}`
   if (t.match.plan) return '약속 투표 중'
   return '매칭 완료 · 약속 정하기 전'
@@ -202,10 +217,13 @@ export function teamStatus(t: Team): string {
 
 // ───────────── 매칭 ─────────────
 
-/** 신청할 수 있는 상대 팀: 차단한 팀과, 내 다른 팀이 이미 만나고 있는 팀은 뺌 */
-export function opponents() {
-  const busy = new Set(teams().map((t) => t.match?.opponentId).filter(Boolean))
-  return DEMO_OPPONENTS.filter((o) => !state.blocked.includes(o.id) && !busy.has(o.id))
+/** 신청할 수 있는 상대 팀: 차단한 팀, 내 다른 팀이 이미 만나고 있는 팀, 이 팀의 신청을 거절한 팀은 뺌 */
+export function opponents(forTeam?: Team) {
+  const busy = new Set(
+    teams().flatMap((t) => [t.match?.status !== 'rejected' ? t.match?.opponentId : undefined, t.incoming?.opponentId]).filter(Boolean),
+  )
+  const declined = new Set(forTeam?.declinedBy ?? [])
+  return DEMO_OPPONENTS.filter((o) => !state.blocked.includes(o.id) && !busy.has(o.id) && !declined.has(o.id))
 }
 
 export function opponentById(id?: string) {
@@ -222,15 +240,68 @@ function updateMatch(teamId: string, fn: (m: Match) => Match | undefined) {
 
 export function requestMatch(teamId: string, opponentId: string) {
   updateTeam(teamId, (t) => ({ ...t, match: { opponentId, status: 'requested', messages: [] } }))
-  // 시연 모드: 상대 팀이 2초 뒤 자동 수락
+  // 시연 모드: 상대 팀이 2초 뒤 자동으로 답함 (대부분 수락, demoDecline 팀은 거절)
   setTimeout(() => {
     const op = opponentById(opponentId)!
     updateMatch(teamId, (m) =>
       m.opponentId !== opponentId || m.status !== 'requested'
         ? m
-        : { ...m, status: 'accepted', messages: [sys(`'${op.name}' 팀과 매칭됐어요! 6명 단체 채팅방이 열렸어요.`)] },
+        : op.demoDecline
+          ? { ...m, status: 'rejected' }
+          : { ...m, status: 'accepted', messages: [sys(`'${op.name}' 팀과 매칭됐어요! 6명 단체 채팅방이 열렸어요.`)] },
     )
   }, 2000)
+}
+
+/** 거절 안내를 확인하고 다시 상대 팀 찾기로. 거절한 팀은 이 팀 목록에서 빠짐 */
+export function dismissRejected(teamId: string) {
+  updateTeam(teamId, (t) => ({
+    ...t,
+    declinedBy: [...(t.declinedBy ?? []), t.match!.opponentId],
+    match: undefined,
+  }))
+}
+
+// ───────────── 받은 신청 (우리 팀 3명 모두 수락해야 매칭) ─────────────
+
+/** 시연용: 팀이 다 모이면 잠시 뒤 다른 팀이 우리에게 신청을 보냄 */
+function demoIncoming(teamId: string, tries = 0) {
+  setTimeout(() => {
+    const t = teamById(teamId)
+    if (!t || t.incoming || t.match?.status === 'accepted') return
+    // 우리 신청이 진행 중이면 조금 뒤 다시 시도
+    if (t.match) return tries < 5 && demoIncoming(teamId, tries + 1)
+    const op = opponents(t).find((o) => !o.demoDecline)
+    if (!op) return
+    updateTeam(teamId, (x) => ({ ...x, incoming: { opponentId: op.id, approvals: [] } }))
+  }, 2500)
+}
+
+/** 내가 받은 신청에 수락. 시연 모드: 나머지 팀원 2명이 차례로 수락하면 매칭 성사 */
+export function approveIncoming(teamId: string) {
+  const meName = state.user!.name
+  updateTeam(teamId, (t) => (t.incoming ? { ...t, incoming: { ...t.incoming, approvals: [...new Set([...t.incoming.approvals, meName])] } } : t))
+  const t = teamById(teamId)!
+  t.members.filter((m) => !m.isMe).forEach((m, k) => {
+    setTimeout(() => {
+      updateTeam(teamId, (x) => {
+        if (!x.incoming) return x
+        const approvals = [...new Set([...x.incoming.approvals, m.name])]
+        if (approvals.length < x.members.length) return { ...x, incoming: { ...x.incoming, approvals } }
+        const op = opponentById(x.incoming.opponentId)!
+        return {
+          ...x,
+          incoming: undefined,
+          match: { opponentId: op.id, status: 'accepted', messages: [sys(`3명 모두 수락! '${op.name}' 팀과 매칭됐어요. 6명 단체 채팅방이 열렸어요.`)] },
+        }
+      })
+    }, 1200 * (k + 1))
+  })
+}
+
+/** 받은 신청 거절 (팀원 한 명이라도 거절하면 거절) */
+export function declineIncoming(teamId: string) {
+  updateTeam(teamId, (t) => ({ ...t, incoming: undefined }))
 }
 
 export function cancelMatch(teamId: string) {
@@ -256,12 +327,12 @@ export function finishMatch(teamId: string) {
 
 // ───────────── 약속 투표 ─────────────
 
-/** 약속 투표 열기: 날짜 후보(최대 3개)와 장소를 올림 */
-export function proposePlan(teamId: string, candidates: string[], place: string) {
-  const text = `${state.user!.name}님이 약속 투표를 열었어요 · 장소: ${place}`
+/** 약속 투표 열기: 날짜·시간 후보(최대 3개)를 올림. 장소는 채팅으로 자유롭게 정함 */
+export function proposePlan(teamId: string, candidates: string[]) {
+  const text = `${state.user!.name}님이 약속 날짜 투표를 열었어요`
   updateMatch(teamId, (m) => ({
     ...m,
-    plan: { candidates, place, voters: candidates.map(() => []) },
+    plan: { candidates, voters: candidates.map(() => []) },
     messages: [...m.messages, sys(text)],
   }))
 }
@@ -301,7 +372,7 @@ export function vote(teamId: string, index: number) {
       return {
         ...m,
         plan: { ...plan, voters: v, confirmedAt: at, confirmedPlace: plan.place },
-        messages: [...m.messages, sys(`6명 투표 완료! 약속 확정: ${fmtDate(at)} · ${plan.place}`)],
+        messages: [...m.messages, sys(`6명 투표 완료! 약속 날짜 확정: ${fmtDate(at)}`)],
       }
     })
   }, 1800)
@@ -322,18 +393,39 @@ export function fmtDate(iso: string) {
 // ───────────── 채팅 ─────────────
 
 let replyIdx = 0
+/** 채팅방 6명 이름 (우리 팀 3명 + 상대 팀 3명) */
+export function roomMembers(teamId: string): string[] {
+  const t = teamById(teamId)!
+  const op = opponentById(t.match!.opponentId)!
+  return [...t.members.map((m) => m.name), ...op.members.map((m) => m.name)]
+}
+
+function markRead(teamId: string, msgId: string, names: string[]) {
+  updateMatch(teamId, (m) => ({
+    ...m,
+    messages: m.messages.map((x) => (x.id === msgId ? { ...x, readBy: [...new Set([...(x.readBy ?? []), ...names])] } : x)),
+  }))
+}
+
 export function sendMessage(teamId: string, text: string) {
-  const mine: ChatMessage = { id: uid(), author: state.user!.name, side: 'me', text, at: Date.now() }
+  const meName = state.user!.name
+  const mine: ChatMessage = { id: uid(), author: meName, side: 'me', text, at: Date.now(), readBy: [meName] }
   updateMatch(teamId, (m) => ({ ...m, messages: [...m.messages, mine] }))
+  // 시연 모드: 다른 사람들이 차례로 읽음 (한 명은 안 읽은 채로 남겨 "안 읽음"도 보이게)
+  const others = roomMembers(teamId).filter((n) => n !== meName)
+  setTimeout(() => markRead(teamId, mine.id, others.slice(0, 2)), 500)
+  setTimeout(() => markRead(teamId, mine.id, others.slice(0, 4)), 1500)
   // 시연 모드: 상대 팀원이 자동으로 답장
   const op = opponentById(teamById(teamId)!.match!.opponentId)!
   setTimeout(() => {
+    const author = op.members[replyIdx % op.members.length].name
     const reply: ChatMessage = {
       id: uid(),
-      author: op.members[replyIdx % op.members.length].name,
+      author,
       side: 'them',
       text: DEMO_REPLIES[replyIdx % DEMO_REPLIES.length],
       at: Date.now(),
+      readBy: [author, meName, ...others.filter((n) => n !== author).slice(0, 2)],
     }
     replyIdx++
     updateMatch(teamId, (m) => ({ ...m, messages: [...m.messages, reply] }))

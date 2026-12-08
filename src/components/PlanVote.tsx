@@ -16,7 +16,6 @@ export default function PlanVote({ teamId }: { teamId: string }) {
   const plan = teamById(teamId)!.match!.plan
   const [open, setOpen] = useState(false)
   const [slots, setSlots] = useState([defaultSlot(3), defaultSlot(4), ''])
-  const [place, setPlace] = useState('')
 
   // 1) 확정됨: 날짜·장소 고정 카드
   if (plan?.confirmedAt) {
@@ -25,7 +24,7 @@ export default function PlanVote({ teamId }: { teamId: string }) {
         <span>📅</span>
         <div>
           <b>{fmtDate(plan.confirmedAt)}</b>
-          <div className="small">{plan.confirmedPlace}</div>
+          <div className="small">약속 날짜 확정 · 장소는 채팅으로 정해요</div>
         </div>
       </div>
     )
@@ -38,7 +37,7 @@ export default function PlanVote({ teamId }: { teamId: string }) {
       <div className="pin vote">
         <div className="vote-head">
           <b>📅 약속 투표</b>
-          <span className="small muted">{total}/6명 투표 · {plan.place}</span>
+          <span className="small muted">{total}/6명 투표</span>
         </div>
         {plan.candidates.map((c, i) => {
           const n = plan.voters![i].length
@@ -59,7 +58,7 @@ export default function PlanVote({ teamId }: { teamId: string }) {
   if (!open) {
     return (
       <button className="pin cta" onClick={() => setOpen(true)}>
-        📅 약속 투표 만들기 <span className="small muted">날짜 후보를 올리면 6명이 투표해요</span>
+        📅 약속 날짜 투표 만들기 <span className="small muted">날짜·시간 후보를 올리면 6명이 투표해요</span>
       </button>
     )
   }
@@ -70,7 +69,7 @@ export default function PlanVote({ teamId }: { teamId: string }) {
       className="pin vote"
       onSubmit={(e) => {
         e.preventDefault()
-        if (filled.length && place.trim()) proposePlan(teamId, filled.map((s) => new Date(s).toISOString()), place.trim())
+        if (filled.length) proposePlan(teamId, filled.map((s) => new Date(s).toISOString()))
       }}
     >
       <div className="vote-head">
@@ -80,9 +79,8 @@ export default function PlanVote({ teamId }: { teamId: string }) {
       {slots.map((s, i) => (
         <input key={i} type="datetime-local" aria-label={`후보 ${i + 1}`} value={s} onChange={(e) => setSlots(slots.map((x, j) => (j === i ? e.target.value : x)))} />
       ))}
-      <input value={place} onChange={(e) => setPlace(e.target.value)} placeholder="장소 (예: 신촌역 3번 출구 앞 이자카야)" />
-      <p className="small muted">💡 처음 만남은 사람이 많은 공개된 장소를 추천해요.</p>
-      <button className="btn primary" disabled={!filled.length || !place.trim()}>투표 올리기</button>
+      <p className="small muted">💡 장소는 채팅으로 정해요. 처음 만남은 사람이 많은 공개된 장소를 추천해요.</p>
+      <button className="btn primary" disabled={!filled.length}>투표 올리기</button>
     </form>
   )
 }

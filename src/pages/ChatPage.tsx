@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
-import { affiliations, opponentById, reportAndBlock, sendMessage, teamById, teamColor, useApp } from '../lib/store'
+import { affiliations, opponentById, reportAndBlock, roomMembers, sendMessage, teamById, teamColor, useApp } from '../lib/store'
 import { FEEDBACK_URL } from '../lib/data'
 import PlanVote from '../components/PlanVote'
 
@@ -22,6 +22,7 @@ function Room({ teamId }: { teamId: string }) {
   const [menu, setMenu] = useState(false)
   const [reason, setReason] = useState('')
   const [reported, setReported] = useState(false)
+  const [readOpen, setReadOpen] = useState<string>() // 읽은 사람 목록을 펼친 메시지 id
   const end = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -65,7 +66,23 @@ function Room({ teamId }: { teamId: string }) {
         {match.messages.map((m) => (
           <div key={m.id} className={'msg ' + m.side}>
             {m.side === 'them' && <div className="who">{m.author}</div>}
-            <div className="bubble">{m.text}</div>
+            <div className="bubble-row">
+              <div className="bubble">{m.text}</div>
+              {m.readBy && (
+                <button className="read" onClick={() => setReadOpen(readOpen === m.id ? undefined : m.id)} aria-label="읽은 사람 보기">
+                  읽음 {m.readBy.length}
+                </button>
+              )}
+            </div>
+            {readOpen === m.id && m.readBy && (
+              <div className="read-list">
+                <div><b>읽음 {m.readBy.length}</b> {m.readBy.join(', ')}</div>
+                {(() => {
+                  const unread = roomMembers(team.id).filter((n) => !m.readBy!.includes(n))
+                  return unread.length > 0 && <div className="muted"><b>안 읽음 {unread.length}</b> {unread.join(', ')}</div>
+                })()}
+              </div>
+            )}
           </div>
         ))}
         <div ref={end} />

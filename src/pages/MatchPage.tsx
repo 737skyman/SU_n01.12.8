@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { affiliations, cancelMatch, opponentById, opponents, requestMatch, teamById, teamFull, teamStatus, useApp } from '../lib/store'
+import { affiliations, approveIncoming, cancelMatch, declineIncoming, dismissRejected, opponentById, opponents, requestMatch, teamById, teamFull, teamStatus, useApp } from '../lib/store'
 
 type Filter = 'all' | 'other' | 'same'
 
@@ -37,7 +37,7 @@ function FindOpponent({ teamId }: { teamId: string }) {
   const prev = useRef(match?.status)
   // 기다리던 중 매칭이 성사되면 바로 그 과팅의 단체 채팅방으로 이동
   useEffect(() => {
-    if (prev.current === 'requested' && match?.status === 'accepted') nav(`/chat/${teamId}`)
+    if (prev.current !== 'accepted' && match?.status === 'accepted') nav(`/chat/${teamId}`)
     prev.current = match?.status
   }, [match?.status, nav, teamId])
 
@@ -57,7 +57,13 @@ function FindOpponent({ teamId }: { teamId: string }) {
     const op = opponentById(match.opponentId)!
     return (
       <div className="page center">
-        {match.status === 'requested' ? (
+        {match.status === 'rejected' ? (
+          <>
+            <h2>아쉽게도 '{op.name}' 팀이 거절했어요</h2>
+            <p className="muted small">이 팀은 목록에서 빠져요. 다른 팀에 신청해 보세요.</p>
+            <button className="btn primary big" onClick={() => dismissRejected(team.id)}>다른 팀 찾기</button>
+          </>
+        ) : match.status === 'requested' ? (
           <>
             <div className="spinner" />
             <h2>'{op.name}' 팀의 답을 기다리는 중…</h2>
@@ -75,7 +81,11 @@ function FindOpponent({ teamId }: { teamId: string }) {
     )
   }
 
-  const list = opponents().filter((o) =>
+  const inc = team.incoming
+  const incOp = opponentById(inc?.opponentId)
+  const iApproved = !!inc && inc.approvals.includes(user!.name)
+
+  const list = opponents(team).filter((o) =>
     filter === 'all' ? true : filter === 'same' ? o.members.some((m) => (m.school ?? o.school) === user!.school) : o.members.every((m) => (m.school ?? o.school) !== user!.school),
   )
 
@@ -85,6 +95,29 @@ function FindOpponent({ teamId }: { teamId: string }) {
         <h2>상대 팀 찾기</h2>
         <p className="small muted">'{team.name}' 팀으로 신청해요</p>
       </div>
+      {inc && incOp && (
+        <div className="card incoming" style={{ '--c': 'var(--brand)' } as React.CSSProperties}>
+          <b>📩 받은 신청 · '{incOp.name}' 팀</b>
+          <div className="aff">{affiliations(incOp.members, incOp.school).map((a) => <span key={a}>{a}</span>)}</div>
+          <p className="small">{incOp.intro}</p>
+          <div className="approvals">
+            {team.members.map((m) => (
+              <span key={m.id} className={inc.approvals.includes(m.name) ? 'ok' : ''}>
+                {inc.approvals.includes(m.name) ? '✓' : '…'} {m.name}
+              </span>
+            ))}
+          </div>
+          <p className="small muted">우리 팀 3명이 모두 수락해야 매칭돼요.</p>
+          {iApproved ? (
+            <p className="small"><b>수락했어요.</b> 다른 팀원을 기다리는 중…</p>
+          ) : (
+            <div className="row">
+              <button className="btn ghost" onClick={() => declineIncoming(team.id)}>거절</button>
+              <button className="btn primary" onClick={() => approveIncoming(team.id)}>수락</button>
+            </div>
+          )}
+        </div>
+      )}
       <div className="chips">
         {(['all', 'other', 'same'] as Filter[]).map((f) => (
           <button key={f} className={filter === f ? 'on' : ''} onClick={() => setFilter(f)}>
