@@ -1,9 +1,11 @@
-import { Link } from 'react-router-dom'
+import { Link, Navigate } from 'react-router-dom'
 import { useApp } from '../lib/store'
 import { FEEDBACK_URL } from '../lib/data'
 
 export default function Landing() {
   const { user } = useApp()
+  // 이미 인증한 사람은 소개 화면 대신 메인 화면으로
+  if (user?.verified) return <Navigate to="/home" replace />
   return (
     <div className="page">
       <section className="hero">
@@ -16,8 +18,8 @@ export default function Landing() {
           학교 인증을 마친 대학생끼리만. 친구 2명을 링크·QR로 불러 3명 팀을 만들고,
           다른 과 팀과 바로 매칭해 약속까지 잡아요.
         </p>
-        <Link className="btn primary big" to={user?.verified ? '/team' : '/signup'}>
-          {user?.verified ? '내 팀으로 가기' : '학교 인증하고 시작하기'}
+        <Link className="btn primary big" to="/signup">
+          학교 인증하고 시작하기
         </Link>
       </section>
 

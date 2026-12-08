@@ -5,6 +5,7 @@ import Landing from './pages/Landing'
 import Signup from './pages/Signup'
 import Verify from './pages/Verify'
 import TeamPage from './pages/TeamPage'
+import HomePage from './pages/HomePage'
 import Join from './pages/Join'
 import MatchPage from './pages/MatchPage'
 import PlanPage from './pages/PlanPage'
@@ -33,6 +34,7 @@ export default function App() {
         <Route path="/signup" element={<Signup />} />
         <Route path="/verify" element={<Verify />} />
         <Route path="/join/:code" element={<Join />} />
+        <Route path="/home" element={<RequireUser><HomePage /></RequireUser>} />
         <Route path="/team" element={<RequireUser><TeamPage /></RequireUser>} />
         <Route path="/match" element={<RequireUser><MatchPage /></RequireUser>} />
         <Route path="/plan" element={<RequireUser><RequireMatch><PlanPage /></RequireMatch></RequireUser>} />

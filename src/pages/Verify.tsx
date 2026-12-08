@@ -9,7 +9,7 @@ export default function Verify() {
   const [code, setCode] = useState('')
   const [error, setError] = useState('')
 
-  const next = params.get('next') || '/team'
+  const next = params.get('next') || '/home'
   if (user?.verified) return <Navigate to={next} replace />
   if (!pendingVerify) return <Navigate to="/signup" replace />
 

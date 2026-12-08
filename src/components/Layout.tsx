@@ -28,7 +28,7 @@ export default function Layout() {
         </button>
       </div>
       <header className="top">
-        <Link to="/" className="logo">과팅</Link>
+        <Link to={user?.verified ? '/home' : '/'} className="logo">과팅</Link>
         {user && <span className="me">{user.school} · {user.name} ✓</span>}
       </header>
       <main>
@@ -36,6 +36,7 @@ export default function Layout() {
       </main>
       {user?.verified && (
         <nav className="tabs">
+          <NavLink to="/home">홈</NavLink>
           <NavLink to="/team">팀</NavLink>
           <NavLink to="/match">매칭</NavLink>
           <NavLink to="/plan" className={matched ? '' : 'off'}>약속</NavLink>
