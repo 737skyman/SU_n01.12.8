@@ -8,6 +8,7 @@ export default function TeamPage() {
   const [name, setName] = useState('')
   const [intro, setIntro] = useState('')
   const [copied, setCopied] = useState(false)
+  const [leaving, setLeaving] = useState(false)
 
   if (!team) {
     return (
@@ -33,12 +34,16 @@ export default function TeamPage() {
 
   async function share() {
     const text = `과팅 팀 '${team!.name}'에 들어와! ${link}`
-    if (navigator.share) {
-      try { await navigator.share({ title: '과팅 팀 초대', text, url: link }) } catch { /* 취소 */ }
-    } else {
-      await navigator.clipboard.writeText(link)
-      setCopied(true)
-      setTimeout(() => setCopied(false), 1500)
+    try {
+      if (!navigator.share) throw new Error('no share')
+      await navigator.share({ title: '과팅 팀 초대', text, url: link })
+    } catch (e) {
+      if ((e as Error).name === 'AbortError') return // 사용자가 공유 창을 닫음
+      try {
+        await navigator.clipboard.writeText(link)
+        setCopied(true)
+        setTimeout(() => setCopied(false), 1500)
+      } catch { /* 복사도 막힌 환경 */ }
     }
   }
 
@@ -74,7 +79,17 @@ export default function TeamPage() {
         </div>
       )}
 
-      <button className="link danger" onClick={() => confirm('팀에서 나갈까요?') && leaveTeam()}>팀 나가기</button>
+      {leaving ? (
+        <div className="card center">
+          <b>정말 팀에서 나갈까요?</b>
+          <div className="row">
+            <button className="btn ghost" onClick={() => setLeaving(false)}>취소</button>
+            <button className="btn primary" onClick={leaveTeam}>나가기</button>
+          </div>
+        </div>
+      ) : (
+        <button className="link danger" onClick={() => setLeaving(true)}>팀 나가기</button>
+      )}
     </div>
   )
 }

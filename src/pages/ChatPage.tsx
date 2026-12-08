@@ -9,18 +9,21 @@ export default function ChatPage() {
   const op = opponentById(match!.opponentId)!
   const [text, setText] = useState('')
   const [menu, setMenu] = useState(false)
+  const [reason, setReason] = useState('')
+  const [reported, setReported] = useState(false)
   const end = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     end.current?.scrollIntoView({ behavior: 'smooth' })
   }, [match!.messages.length])
 
-  function report() {
-    const reason = prompt('신고 사유를 적어 주세요 (예: 불쾌한 발언, 노쇼)')
-    if (reason === null) return
-    reportAndBlock(op.id, reason || '사유 미입력')
-    alert('신고가 접수되고 이 팀은 차단됐어요. 다시 매칭되지 않아요.')
-    nav('/match')
+  function report(e: React.FormEvent) {
+    e.preventDefault()
+    setReported(true)
+    setTimeout(() => {
+      reportAndBlock(op.id, reason.trim() || '사유 미입력')
+      nav('/match')
+    }, 1500)
   }
 
   return (
@@ -34,7 +37,14 @@ export default function ChatPage() {
       </div>
       {menu && (
         <div className="card menu">
-          <button className="link danger" onClick={report}>신고하고 차단하기</button>
+          {reported ? (
+            <b>신고가 접수되고 이 팀은 차단됐어요. 다시 매칭되지 않아요.</b>
+          ) : (
+            <form className="report" onSubmit={report}>
+              <label>신고 사유<input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="예: 불쾌한 발언, 노쇼" /></label>
+              <button className="btn primary">신고하고 차단하기</button>
+            </form>
+          )}
           {FEEDBACK_URL && <a href={FEEDBACK_URL} target="_blank" rel="noreferrer">서비스 의견 남기기</a>}
         </div>
       )}

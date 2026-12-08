@@ -102,3 +102,4 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--brand); bor
 .tabs a { text-align: center; padding: 16px 0; text-decoration: none; color: var(--muted); font-size: 14px; font-weight: 600; }
 .tabs a.active { color: var(--brand); }
 .tabs a.off { opacity: .35; pointer-events: none; }
+.report { display: flex; flex-direction: column; gap: 8px; width: 100%; }
