@@ -1,22 +1,5 @@
 import type { OpponentTeam } from './types'
 
-/**
- * [가정] 학교 이메일 도메인 목록.
- * 실제 서비스에서는 학교별 메일 도메인을 확인해서 채워야 합니다.
- * '기타 학교'는 .ac.kr 로 끝나는 메일이면 통과시킵니다.
- */
-export const SCHOOLS: { name: string; domain: string }[] = [
-  { name: '서울대학교', domain: 'snu.ac.kr' },
-  { name: '연세대학교', domain: 'yonsei.ac.kr' },
-  { name: '고려대학교', domain: 'korea.ac.kr' },
-  { name: '성균관대학교', domain: 'skku.edu' },
-  { name: '한양대학교', domain: 'hanyang.ac.kr' },
-  { name: '경희대학교', domain: 'khu.ac.kr' },
-  { name: '중앙대학교', domain: 'cau.ac.kr' },
-  { name: '부산대학교', domain: 'pusan.ac.kr' },
-  { name: '기타 학교', domain: 'ac.kr' },
-]
-
 /** 시연용 가짜 상대 팀. 실제 서비스에서는 서버(DB)에서 불러옵니다. */
 export const DEMO_OPPONENTS: OpponentTeam[] = [
   {

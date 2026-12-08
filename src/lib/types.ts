@@ -2,9 +2,9 @@ export type Gender = 'M' | 'F'
 
 export interface User {
   id: string
+  realName: string // 실명 (인증용, 상대에게는 안 보임)
   name: string // 닉네임
   school: string
-  schoolDomain: string
   dept: string
   admissionYear: number // 학번(입학년도)
   birthYear: number
@@ -66,6 +66,14 @@ export interface Match {
   messages: ChatMessage[]
 }
 
+export interface PastMeeting {
+  opponentName: string
+  opponentSchool: string
+  at?: string
+  place?: string
+  endedAt: number
+}
+
 export interface PendingVerify {
   email: string
   code: string
@@ -79,4 +87,5 @@ export interface AppState {
   match?: Match
   blocked: string[] // 차단한 상대 팀 id
   reports: { opponentId: string; reason: string; at: number }[]
+  history?: PastMeeting[] // 지난 과팅 기록
 }

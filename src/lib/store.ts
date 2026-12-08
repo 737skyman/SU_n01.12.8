@@ -7,7 +7,7 @@
  * 서버 호출로 바꾸면 화면 코드는 그대로 쓸 수 있게 나눠 두었습니다.
  */
 import { useSyncExternalStore } from 'react'
-import { DEMO_FRIENDS, DEMO_OPPONENTS, DEMO_REPLIES, SCHOOLS } from './data'
+import { DEMO_FRIENDS, DEMO_OPPONENTS, DEMO_REPLIES } from './data'
 import type { AppState, ChatMessage, Member, PendingVerify, Team, User } from './types'
 
 const KEY = 'gwating-demo-v1'
@@ -58,11 +58,13 @@ export function isAdult(birthYear: number, now = new Date()) {
   return now.getFullYear() - birthYear >= 19
 }
 
-/** 선택한 학교 도메인과 이메일이 맞는지 확인 */
-export function emailMatchesSchool(email: string, domain: string) {
+/** 선택한 학교의 메일 도메인과 이메일이 맞는지 확인.
+ *  학교 도메인을 모르면(목록에 비어 있으면) .ac.kr / .edu 메일이면 통과 */
+export function emailMatchesSchool(email: string, domains: string[]) {
   const host = email.trim().toLowerCase().split('@')[1] ?? ''
   if (!host) return false
-  return host === domain || host.endsWith('.' + domain)
+  if (!domains.length) return host.endsWith('.ac.kr') || host.endsWith('.edu')
+  return domains.some((d) => host === d || host.endsWith('.' + d))
 }
 
 export function startVerify(draft: PendingVerify['draft']) {
@@ -81,9 +83,6 @@ export function confirmVerify(code: string): boolean {
   return true
 }
 
-export function schoolDomain(name: string) {
-  return SCHOOLS.find((s) => s.name === name)?.domain ?? 'ac.kr'
-}
 
 // ───────────── 팀 ─────────────
 
@@ -181,6 +180,21 @@ export function requestMatch(opponentId: string) {
 
 export function cancelMatch() {
   set({ ...state, match: undefined })
+}
+
+/** 과팅을 마치고 기록에 남김. 팀은 그대로 두어 다음 과팅에 다시 쓸 수 있음 */
+export function finishMatch() {
+  const m = state.match
+  if (!m) return
+  const op = opponentById(m.opponentId)
+  const past = {
+    opponentName: op?.name ?? '상대 팀',
+    opponentSchool: op?.school ?? '',
+    at: m.plan?.confirmedAt,
+    place: m.plan?.confirmedPlace,
+    endedAt: Date.now(),
+  }
+  set({ ...state, match: undefined, history: [past, ...(state.history ?? [])] })
 }
 
 // ───────────── 약속 잡기 ─────────────
