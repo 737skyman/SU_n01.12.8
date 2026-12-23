@@ -96,6 +96,7 @@ export interface Plan {
   place?: string // (예전 데이터용) 장소는 이제 투표에서 정하지 않음
   confirmedAt?: string
   confirmedPlace?: string
+  revote?: boolean // 확정 뒤 다시 투표 중 (새 날짜가 정해질 때까지 confirmedAt 유지)
 }
 
 export interface Match {

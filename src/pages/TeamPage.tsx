@@ -18,7 +18,7 @@ export default function TeamPage() {
   const [leaving, setLeaving] = useState(false)
   const [removing, setRemoving] = useState<string>() // 내보내기 확인 중인 팀원 id
   const [kind, setKind] = useState<'three' | 'six'>('three')
-  const [guestName, setGuestName] = useState('')
+  const [showQR, setShowQR] = useState(false) // 상대 팀 초대 QR 보이기
   const [inviting, setInviting] = useState(false) // 3명 방: 상대 팀 초대 이름 적는 중
 
   if (id !== 'new' && !team) return <Navigate to="/home" replace />
@@ -129,10 +129,10 @@ export default function TeamPage() {
       ) : team.guestCode && !guestFull(team) ? (
         <>
           <div className="card center">
-            <b>{team.match ? `'${guest!.name}' 나머지 분들도 이 링크로 들어와요` : '상대 팀에게 이 링크나 QR을 보내 주세요'}</b>
+            <b>{team.match ? '상대 팀 나머지 분들도 이 링크로 들어와요' : '상대 팀에게 초대 링크나 QR을 보내 주세요'}</b>
             <p className="small muted">받은 사람이 각자 "참여하기"만 누르면 바로 단체 채팅방에 들어와요. 3명이 다 들어오면 링크는 닫혀요. 다른 팀에게는 공개되지 않아요.</p>
-            <QRCodeSVG value={gLink} size={156} />
-            <button className="btn primary" onClick={() => share(gLink, `'${team.name}' 팀이 과팅/학팅에 초대했어요! ${gLink}`)}>{copied ? '링크 복사됨!' : '상대 팀 초대 링크 보내기'}</button>
+            {showQR ? <QRCodeSVG value={gLink} size={156} /> : <button className="link" onClick={() => setShowQR(true)}>QR 보기</button>}
+            <button className="btn primary" onClick={() => share(gLink, `'${team.name}' 팀이 과팅/학팅에 초대했어요! ${gLink}`)}>{copied ? '링크 복사됨!' : '초대 링크 보내기'}</button>
           </div>
           <button className="btn ghost" onClick={() => addDemoGuest(team.id)}>시연용: 상대 팀 사람이 링크로 들어온 것처럼 하기</button>
           {team.match ? (
@@ -157,14 +157,14 @@ export default function TeamPage() {
           <button className="link" onClick={() => cancelPublic(team.id)}>공개 취소</button>
         </div>
       ) : inviting ? (
-        <form className="card" onSubmit={(e) => { e.preventDefault(); startGuestInvite(team.id, guestName.trim()); setInviting(false) }}>
-          <b>어떤 팀을 초대할까요?</b>
-          <label>상대 팀 이름 <span className="small muted">(모르면 비워 두세요)</span><input autoFocus value={guestName} onChange={(e) => setGuestName(e.target.value)} placeholder="예: 국문과 친구들" maxLength={15} /></label>
+        <div className="card center">
+          <b>상대 팀을 어떻게 초대할까요?</b>
           <div className="row">
-            <button type="button" className="btn ghost" onClick={() => setInviting(false)}>취소</button>
-            <button className="btn primary">초대 링크 만들기</button>
+            <button className="btn primary" onClick={() => { startGuestInvite(team.id); setInviting(false); const l = guestInviteLink(teamById(team.id)!); share(l, `'${team.name}' 팀이 과팅/학팅에 초대했어요! ${l}`) }}>초대 링크</button>
+            <button className="btn primary" onClick={() => { startGuestInvite(team.id); setInviting(false); setShowQR(true) }}>QR 만들기</button>
           </div>
-        </form>
+          <button className="link" onClick={() => setInviting(false)}>취소</button>
+        </div>
       ) : (
         <div className="card soft center">
           <b>팀 완성! 🎉</b>

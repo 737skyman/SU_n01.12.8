@@ -30,7 +30,46 @@ function migrate(s: AppState & { team?: Team; match?: Match }): AppState {
   }
   delete s.team
   delete s.match
-  return s
+  return purgeOld(s)
+}
+
+/** 보관 기간: 약속 날짜(또는 마친 날)로부터 6개월이 지난 과팅·채팅 기록은 자동 삭제 */
+export const KEEP_MONTHS = 6
+function expired(ts: number) {
+  const limit = new Date()
+  limit.setMonth(limit.getMonth() - KEEP_MONTHS)
+  return ts < limit.getTime()
+}
+function purgeOld(s: AppState): AppState {
+  return {
+    ...s,
+    teams: s.teams?.filter((t) => !(t.match?.plan?.confirmedAt && !t.match.plan.revote && expired(dayEnd(t.match.plan.confirmedAt)))),
+    history: s.history?.filter((h) => !expired(h.endedAt)),
+  }
+}
+
+/** 날짜 문자열(YYYY-MM-DD 또는 예전 ISO)을 그날 밤 11:59 시각으로 */
+function dayEnd(d: string) {
+  const x = parseDay(d)
+  x.setHours(23, 59, 59, 999)
+  return x.getTime()
+}
+export function parseDay(d: string) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d)
+  return m ? new Date(+m[1], +m[2] - 1, +m[3]) : new Date(d)
+}
+
+/** 확정된 약속 날짜가 지난 과팅 = 이전 기록 (채팅방은 계속 쓸 수 있음) */
+export function isPast(t: Team) {
+  const at = t.match?.plan?.confirmedAt
+  return !!at && t.match?.status === 'accepted' && !t.match.plan!.revote && dayEnd(at) < Date.now()
+}
+
+/** 기록이 지워지는 날 */
+export function deleteDate(t: Team) {
+  const d = parseDay(t.match!.plan!.confirmedAt!)
+  d.setMonth(d.getMonth() + KEEP_MONTHS)
+  return `${d.getFullYear()}.${d.getMonth() + 1}.${d.getDate()}`
 }
 
 let state: AppState = load()
@@ -260,8 +299,8 @@ function openSixRoom(teamId: string) {
 }
 
 /** 3명 방: 우리 팀이 다 모인 뒤 아는 상대 팀에게 보낼 초대 링크 만들기 */
-export function startGuestInvite(teamId: string, guestName: string) {
-  updateTeam(teamId, (t) => ({ ...t, public: false, guestCode: t.guestCode ?? inviteCode(), guest: newGuest(t.id, guestName) }))
+export function startGuestInvite(teamId: string) {
+  updateTeam(teamId, (t) => (t.guestCode ? t : { ...t, public: false, publicApprovals: undefined, guestCode: inviteCode(), guest: newGuest(t.id, '') }))
 }
 
 export function cancelGuestInvite(teamId: string) {
@@ -307,6 +346,8 @@ export function addDemoGuest(teamId: string) {
   const member: Member = { id: uid(), name: g.name, dept: g.dept, admissionYear: state.user!.admissionYear }
   updateTeam(teamId, (x) => {
     const guest = { ...x.guest!, members: [...x.guest!.members, member] }
+    // 상대 팀 이름은 우리가 정하지 않음. 첫 사람이 들어오면 그 사람 학교·학과로 표시
+    if (x.kind !== 'six' && guest.name === '상대 팀') guest.name = `${guest.school.replace('대학교', '대')} ${g.dept}`
     const n = guest.members.length
     let match = x.match
     if (x.kind !== 'six') {
@@ -347,7 +388,7 @@ export function joinAsGuest(code: string, hostName: string, leaderName: string, 
 
 export function guestInviteLink(t: Team) {
   const base = window.location.href.split('#')[0]
-  const q = new URLSearchParams({ k: 'op', t: t.name, l: t.leaderName, g: t.guest?.name ?? '' })
+  const q = new URLSearchParams({ k: 'op', t: t.name, l: t.leaderName })
   return `${base}#/join/${t.guestCode}?${q.toString()}`
 }
 
@@ -500,6 +541,40 @@ export function cancelMatch(teamId: string) {
 }
 
 /** 과팅을 마치고 기록에 남김. 과팅마다 팀을 새로 짜므로 팀도 함께 정리 */
+/** 시연용: 약속 날짜가 2주 전에 지난 과팅 하나 만들기 (이전 기록 보기 시험용) */
+export function addDemoPast() {
+  const u = state.user!
+  const op = DEMO_OPPONENTS.find((o) => !o.demoDecline && !teams().some((t) => t.match?.opponentId === o.id)) ?? DEMO_OPPONENTS[1]
+  const d = new Date()
+  d.setDate(d.getDate() - 14)
+  const at = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+  const id = uid()
+  const msg = (author: string, side: ChatMessage['side'], text: string, ago: number): ChatMessage => ({ id: uid(), author, side, text, at: d.getTime() - ago })
+  const team: Team = {
+    id,
+    name: '지난번 동기들',
+    intro: '',
+    code: inviteCode(),
+    school: u.school,
+    gender: u.gender,
+    leaderName: u.name,
+    members: [me(), ...DEMO_FRIENDS.slice(3, 5).map((n) => ({ id: uid(), name: n, dept: u.dept, admissionYear: u.admissionYear }))],
+    color: nextColor(),
+    public: true,
+    match: {
+      opponentId: op.id,
+      status: 'accepted',
+      plan: { candidates: [at], voters: [[]], confirmedAt: at },
+      messages: [
+        sys(`'${op.name}' 팀과 매칭됐어요! 6명 단체 채팅방이 열렸어요.`),
+        msg(op.members[0].name, 'them', '그날 즐거웠어요! 다음에 또 봐요 😊', -3600e3 * 30),
+        msg(u.name, 'me', '저희도요! 사진 공유해 주세요', -3600e3 * 31),
+      ],
+    },
+  }
+  set({ ...state, teams: [...teams(), team] })
+}
+
 export function finishMatch(teamId: string) {
   const t = teamById(teamId)
   const m = t?.match
@@ -518,8 +593,9 @@ export function finishMatch(teamId: string) {
 
 // ───────────── 약속 투표 ─────────────
 
-/** 약속 투표 열기: 날짜·시간 후보(최대 3개)를 올림. 장소는 채팅으로 자유롭게 정함 */
-export function proposePlan(teamId: string, candidates: string[]) {
+/** 약속 투표 열기: 날짜 후보(개수 제한 없음, 같은 날짜는 하나만). 시간·장소는 채팅으로 정함 */
+export function proposePlan(teamId: string, dates: string[]) {
+  const candidates = [...new Set(dates)].sort()
   const text = `${state.user!.name}님이 약속 날짜 투표를 열었어요`
   updateMatch(teamId, (m) => ({
     ...m,
@@ -528,11 +604,36 @@ export function proposePlan(teamId: string, candidates: string[]) {
   }))
 }
 
-/** 내가 후보 하나에 투표. 시연 모드: 나머지 5명이 잠시 뒤 자동으로 투표하고, 가장 많은 표를 받은 시간으로 확정 */
+/** 투표 중에 날짜 후보 더 넣기. 이미 한 투표는 그대로. 같은 날짜가 있으면 false */
+export function addCandidate(teamId: string, date: string) {
+  const p = teamById(teamId)?.match?.plan
+  if (!p || p.candidates.includes(date)) return false
+  updateMatch(teamId, (m) => ({
+    ...m,
+    plan: { ...m.plan!, candidates: [...m.plan!.candidates, date], voters: [...m.plan!.voters!, []] },
+    messages: [...m.messages, sys(`${state.user!.name}님이 날짜 후보 ${fmtDate(date)}를 추가했어요`)],
+  }))
+  return true
+}
+
+/** 확정 뒤 다시 투표. 새 날짜가 정해질 때까지 기존 약속은 그대로 */
+export function reopenVote(teamId: string) {
+  updateMatch(teamId, (m) => ({
+    ...m,
+    plan: { ...m.plan!, revote: true, myVote: undefined, voters: m.plan!.candidates.map(() => []) },
+    messages: [...m.messages, sys(`${state.user!.name}님이 약속 날짜 재투표를 열었어요. 새 날짜가 정해질 때까지 ${fmtDate(m.plan!.confirmedAt!)} 약속은 그대로예요.`)],
+  }))
+}
+
+export function cancelRevote(teamId: string) {
+  updateMatch(teamId, (m) => ({ ...m, plan: { ...m.plan!, revote: false, myVote: undefined } }))
+}
+
+/** 내가 후보 하나에 투표. 시연 모드: 나머지 5명이 잠시 뒤 자동으로 투표하고, 가장 많은 표를 받은 날짜로 확정 */
 export function vote(teamId: string, index: number) {
   const t = teamById(teamId)!
   const p = t.match!.plan!
-  if (p.confirmedAt) return
+  if (p.confirmedAt && !p.revote) return
   const meName = state.user!.name
   const firstVote = p.myVote === undefined
   updateMatch(teamId, (m) => ({
@@ -550,9 +651,9 @@ export function vote(teamId: string, index: number) {
   setTimeout(() => {
     updateMatch(teamId, (m) => {
       const plan = m.plan
-      if (!plan || plan.confirmedAt) return m
-      const v = plan.voters!.map((x) => [...x])
-      // 시연: 대부분 내가 고른 시간에, 한 명은 다른 후보에 투표
+      if (!plan || (plan.confirmedAt && !plan.revote)) return m
+      const v = plan.voters!.map((x) => x.filter((n) => !others.includes(n)))
+      // 시연: 대부분 내가 고른 날짜에, 한 명은 다른 후보에 투표
       others.forEach((name, k) => {
         const pick = k === others.length - 1 && v.length > 1 ? (plan.myVote! + 1) % v.length : plan.myVote!
         v[pick].push(name)
@@ -560,10 +661,11 @@ export function vote(teamId: string, index: number) {
       let best = 0
       v.forEach((x, i) => { if (x.length > v[best].length) best = i })
       const at = plan.candidates[best]
+      const again = plan.revote
       return {
         ...m,
-        plan: { ...plan, voters: v, confirmedAt: at, confirmedPlace: plan.place },
-        messages: [...m.messages, sys(`6명 투표 완료! 약속 날짜 확정: ${fmtDate(at)}`)],
+        plan: { ...plan, voters: v, confirmedAt: at, revote: false },
+        messages: [...m.messages, sys(`${again ? '재투표 완료! 약속 날짜가 바뀌었어요' : '6명 투표 완료! 약속 날짜 확정'}: ${fmtDate(at)} · 시간·장소는 채팅으로 정해요`)],
       }
     })
   }, 1800)
@@ -575,10 +677,11 @@ export function affiliations(members: Member[], fallbackSchool: string): string[
   return [...new Set(members.map((m) => `${short(m.school ?? fallbackSchool)} ${m.dept}`))]
 }
 
-export function fmtDate(iso: string) {
-  const d = new Date(iso)
-  const w = '일월화수목금토'[d.getDay()]
-  return `${d.getMonth() + 1}/${d.getDate()}(${w}) ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+/** 날짜만 표시 (약속은 날짜까지만 정하고 시간·장소는 채팅으로) */
+export function fmtDate(d: string) {
+  const x = parseDay(d)
+  const w = '일월화수목금토'[x.getDay()]
+  return `${x.getMonth() + 1}/${x.getDate()}(${w})`
 }
 
 // ───────────── 채팅 ─────────────

@@ -119,10 +119,10 @@ export default function Signup() {
         </div>
       </label>
       <div className="consents card">
-        <label className="check all">
-          <input type="checkbox" checked={allOn} onChange={(e) => { const v = e.target.checked; setAg({ age: v, terms: v, privacy: v, photo: v }) }} />
-          <b>모두 동의하기 <span className="muted small">(선택 포함)</span></b>
-        </label>
+        <button type="button" className={'btn big all-agree' + (allOn ? ' on' : '')} onClick={() => { const v = !allOn; setAg({ age: v, terms: v, privacy: v, photo: v }) }}>
+          {allOn ? '✓ 모두 동의했어요' : '모두 동의하기 (선택 포함)'}
+        </button>
+        <p className="hint center">아래에서 항목별로 고를 수도 있어요. 선택 항목은 빼도 가입돼요.</p>
         <label className="check">
           <input type="checkbox" checked={ag.age} onChange={(e) => setAg({ ...ag, age: e.target.checked })} />
           <span><em className="req">필수</em> 19세 이상이에요 <span className="muted">(연 나이 기준, {thisYear - 19}년생까지)</span></span>

@@ -1,10 +1,12 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import {
-  affiliations, deleteMessage, markChatPhotoNotice, reportMessage, roomTitle, mentionsIn, opponentById, preview, react, reportAndBlock, reportPhoto, roomMembers, TEAM_SIZE,
+  affiliations, deleteDate, deleteMessage, isPast, markChatPhotoNotice, reportMessage, roomTitle, mentionsIn, opponentById, preview, react, reportAndBlock, reportPhoto, roomMembers, TEAM_SIZE,
   sendMessage, teamById, teamColor, unhidePhoto, useApp,
 } from '../lib/store'
 import { resizeImage } from '../lib/image'
+import { CameraIcon, HomeIcon, MoreIcon, PeopleIcon, PhotosIcon, SearchIcon } from '../components/Icons'
+import { MemberList } from '../components/ProfileView'
 import type { ChatMessage } from '../lib/types'
 import { FEEDBACK_URL } from '../lib/data'
 import PlanVote from '../components/PlanVote'
@@ -64,6 +66,7 @@ function Room({ teamId }: { teamId: string }) {
   const [hit, setHit] = useState(0) // 검색 결과 중 지금 보고 있는 것 (0 = 가장 최근)
   const [flash, setFlash] = useState<string>()
   const [photoError, setPhotoError] = useState('')
+  const [panel, setPanel] = useState<'photos' | 'members'>() // ⋯ 메뉴에서 연 화면
   const [photoNotice, setPhotoNotice] = useState(false) // 처음 사진 보낼 때 안내
   const [reportFor, setReportFor] = useState<string>() // 신고 사유 적는 메시지 id
   const [msgReason, setMsgReason] = useState('')
@@ -143,17 +146,17 @@ function Room({ teamId }: { teamId: string }) {
   return (
     <div className={'page chat' + (searchOpen ? ' searching' : '')} style={{ '--c': teamColor(team) } as React.CSSProperties}>
       <div className="chat-head">
-        <Link to="/chat" className="back" aria-label="채팅 목록">‹</Link>
+        <Link to="/home" className="icon-btn home" aria-label="홈으로"><HomeIcon size={24} /></Link>
         <div className="grow">
           <b><span className="chip-color" />{roomTitle(team, op.name)}</b>
           <div className="aff">{affiliations(op.members, op.school).map((a) => <span key={a}>{a}</span>)}</div>
         </div>
-        <button className="icon-btn" aria-label="대화 검색" onClick={() => { setSearchOpen(!searchOpen); setQ(''); setHit(0) }}>🔍</button>
-        <button className="icon-btn" aria-label="메뉴" onClick={() => setMenu(!menu)}>⋯</button>
+        <button className="icon-btn" aria-label="대화 검색" onClick={() => { setSearchOpen(!searchOpen); setQ(''); setHit(0) }}><SearchIcon /></button>
+        <button className="icon-btn" aria-label="메뉴" onClick={() => { setMenu(!menu); setPanel(undefined) }}><MoreIcon /></button>
       </div>
       {searchOpen && (
         <div className="search-bar">
-          <span aria-hidden>🔍</span>
+          <SearchIcon size={18} />
           <input autoFocus value={q} onChange={(e) => { setQ(e.target.value); setHit(0) }} placeholder="대화 내용 검색" />
           {query && <span className="small muted nowrap">{hits.length ? `${Math.min(hit, hits.length - 1) + 1}/${hits.length}` : '없음'}</span>}
           <button className="icon-btn" aria-label="이전 결과" disabled={hit >= hits.length - 1} onClick={() => setHit(hit + 1)}>▲</button>
@@ -168,8 +171,33 @@ function Room({ teamId }: { teamId: string }) {
         <Link to={`/team/${team.id}`} className="pin vacancy">🔗 '{op.name}' 아직 {TEAM_SIZE - op.members.length}명 안 들어왔어요 · 초대 링크 보기 ›</Link>
       )}
       <PlanVote teamId={teamId} />
+      {isPast(team) && (
+        <div className="pin past">지난 과팅/학팅이에요. 대화는 계속할 수 있고, 기록은 {deleteDate(team)}에 자동으로 지워져요.</div>
+      )}
       {menu && (
         <div className="card menu">
+          <div className="menu-row">
+            <button className={'menu-btn' + (panel === 'photos' ? ' on' : '')} onClick={() => setPanel(panel === 'photos' ? undefined : 'photos')}><PhotosIcon />사진 모아 보기</button>
+            <button className={'menu-btn' + (panel === 'members' ? ' on' : '')} onClick={() => setPanel(panel === 'members' ? undefined : 'members')}><PeopleIcon />멤버 {names.length}명</button>
+          </div>
+          {panel === 'photos' && (() => {
+            const photos = match.messages.filter((m) => m.photo && !m.deleted)
+            return photos.length ? (
+              <div className="photo-grid">
+                {photos.map((m) => m.hidden ? (
+                  <div key={m.id} className="ph hidden-ph">🙈<span>가린 사진</span></div>
+                ) : (
+                  <button key={m.id} className="ph" onClick={() => setViewer(m.photo)}><img src={m.photo} alt={`${m.author}님이 보낸 사진`} /></button>
+                ))}
+              </div>
+            ) : <p className="small muted">아직 주고받은 사진이 없어요.</p>
+          })()}
+          {panel === 'members' && (
+            <>
+              <MemberList members={team.members} school={team.school} gender={team.gender} label={`우리 팀 · ${team.name}`} />
+              <MemberList members={op.members} school={op.school} gender={op.gender} label={`상대 팀 · ${op.name}`} />
+            </>
+          )}
           {reported ? (
             <b>신고가 접수되고 이 팀은 차단됐어요. 다시 매칭되지 않아요.</b>
           ) : (
@@ -307,7 +335,7 @@ function Room({ teamId }: { teamId: string }) {
         {photoError && <p className="error">{photoError}</p>}
         {photoNotice && (
           <div className="photo-notice">
-            <b>📷 사진 보내기 전에</b>
+            <b>사진 보내기 전에</b>
             <p className="small">보낸 사진은 이 채팅방 사람들(최대 6명)에게 보여요. 다른 사람이 나온 사진은 그 사람 동의 없이 올리지 말아 주세요. 보낸 사진은 언제든 눌러서 삭제할 수 있어요. 사진첩 전체가 아니라 직접 고른 사진만 보내져요.</p>
             <div className="row">
               <button type="button" className="btn ghost" onClick={() => setPhotoNotice(false)}>취소</button>
@@ -317,7 +345,7 @@ function Room({ teamId }: { teamId: string }) {
         )}
         <form className="composer-row" onSubmit={send}>
           <button type="button" className="icon-btn attach" aria-label="사진 보내기" onClick={() => (user!.chatPhotoNotice ? fileInput.current?.click() : setPhotoNotice(true))}>
-            📷
+            <CameraIcon size={24} />
           </button>
           <input ref={fileInput} type="file" accept="image/*" hidden onChange={(e) => { sendPhoto(e.target.files?.[0]); e.target.value = '' }} />
           <input ref={input} value={text} onChange={(e) => setText(e.target.value)} placeholder="메시지 보내기" />

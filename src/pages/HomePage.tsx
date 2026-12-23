@@ -1,7 +1,6 @@
-import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import Avatar from '../components/Avatar'
-import { affiliations, finishMatch, fmtDate, opponentById, teamColor, teamFull, teamStatus, useApp, roomTitle } from '../lib/store'
+import { affiliations, isPast, fmtDate, opponentById, teamColor, teamFull, teamStatus, useApp, roomTitle } from '../lib/store'
 import type { Team } from '../lib/types'
 
 /** 다음에 할 일 버튼 (팀 상태에 따라) */
@@ -28,8 +27,10 @@ function rank(t: Team) {
 /** 인증 후 처음 보는 메인 화면. 진행 중인 과팅들을 카드로 보고 다음 할 일로 이동 */
 export default function HomePage() {
   const { user, teams = [], history = [] } = useApp()
-  const [ending, setEnding] = useState<string>()
-  const sorted = [...teams].sort((a, b) => rank(a) - rank(b))
+  // 확정된 약속 날짜가 지난 과팅은 '지난 과팅/학팅'으로 자동 이동 (채팅방은 그대로)
+  const active = teams.filter((t) => !isPast(t))
+  const past = teams.filter(isPast)
+  const sorted = [...active].sort((a, b) => rank(a) - rank(b))
 
   return (
     <div className="page">
@@ -42,8 +43,8 @@ export default function HomePage() {
         <span className="muted">›</span>
       </Link>
 
-      <div className="team-head"><b>내 과팅/학팅 {teams.length > 0 && <span className="muted">{teams.length}</span>}</b></div>
-      {teams.length === 0 && <p className="muted small">아직 진행 중인 과팅/학팅이 없어요. 함께 갈 친구 2명과 팀을 만들어 보세요.</p>}
+      <div className="team-head"><b>내 과팅/학팅 {active.length > 0 && <span className="muted">{active.length}</span>}</b></div>
+      {active.length === 0 && <p className="muted small">아직 진행 중인 과팅/학팅이 없어요. 함께 갈 친구 2명과 팀을 만들어 보세요.</p>}
 
       {sorted.map((t) => {
         const op = opponentById(t.match?.opponentId)
@@ -64,11 +65,6 @@ export default function HomePage() {
             )}
             <div className="row">
               <Link className="btn primary" to={act.to}>{act.label}</Link>
-              {confirmed && (ending === t.id ? (
-                <button className="btn ghost" onClick={() => { finishMatch(t.id); setEnding(undefined) }}>정말 마치기</button>
-              ) : (
-                <button className="btn ghost" onClick={() => setEnding(t.id)}>과팅/학팅 마치기</button>
-              ))}
             </div>
           </div>
         )
@@ -78,10 +74,16 @@ export default function HomePage() {
 
       <div className="card">
         <b>지난 과팅/학팅</b>
-        {history.length === 0 ? (
-          <p className="muted small">아직 기록이 없어요. 과팅/학팅을 마치면 여기에 쌓여요.</p>
+        {history.length === 0 && past.length === 0 ? (
+          <p className="muted small">아직 기록이 없어요. 약속 날짜가 지나면 자동으로 여기에 쌓여요.</p>
         ) : (
           <ul className="history">
+            {past.map((t) => (
+              <li key={t.id}>
+                <Link to={`/chat/${t.id}`}>{roomTitle(t, opponentById(t.match!.opponentId)?.name)}</Link>
+                <span className="muted small nowrap">{fmtDate(t.match!.plan!.confirmedAt!)}</span>
+              </li>
+            ))}
             {history.map((h) => (
               <li key={h.endedAt}>
                 <span>{h.teamName ? `${h.teamName} × ` : ''}'{h.opponentName}' <span className="muted small">{h.opponentSchool}</span></span>
@@ -90,6 +92,7 @@ export default function HomePage() {
             ))}
           </ul>
         )}
+        <p className="hint">기록과 채팅은 약속 날짜로부터 6개월 뒤 자동으로 지워져요.</p>
       </div>
     </div>
   )

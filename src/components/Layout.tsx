@@ -1,3 +1,4 @@
+import { CalendarIcon, ChatIcon, HeartIcon, HomeIcon } from './Icons'
 import { useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { resetAll, useApp } from '../lib/store'
@@ -37,10 +38,10 @@ export default function Layout() {
       </main>
       {user?.verified && !inRoom && (
         <nav className="tabs">
-          <NavLink to="/home">홈</NavLink>
-          <NavLink to="/match">매칭</NavLink>
-          <NavLink to="/chat">채팅</NavLink>
-          <NavLink to="/calendar">캘린더</NavLink>
+          <NavLink to="/home"><HomeIcon />홈</NavLink>
+          <NavLink to="/match"><HeartIcon />매칭</NavLink>
+          <NavLink to="/chat"><ChatIcon />채팅</NavLink>
+          <NavLink to="/calendar"><CalendarIcon />캘린더</NavLink>
         </nav>
       )}
     </div>
