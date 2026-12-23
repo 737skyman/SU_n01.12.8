@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import {
-  affiliations, deleteMessage, roomTitle, mentionsIn, opponentById, preview, react, reportAndBlock, reportPhoto, roomMembers, TEAM_SIZE,
+  affiliations, deleteMessage, markChatPhotoNotice, reportMessage, roomTitle, mentionsIn, opponentById, preview, react, reportAndBlock, reportPhoto, roomMembers, TEAM_SIZE,
   sendMessage, teamById, teamColor, unhidePhoto, useApp,
 } from '../lib/store'
 import { resizeImage } from '../lib/image'
@@ -64,6 +64,10 @@ function Room({ teamId }: { teamId: string }) {
   const [hit, setHit] = useState(0) // 검색 결과 중 지금 보고 있는 것 (0 = 가장 최근)
   const [flash, setFlash] = useState<string>()
   const [photoError, setPhotoError] = useState('')
+  const [photoNotice, setPhotoNotice] = useState(false) // 처음 사진 보낼 때 안내
+  const [reportFor, setReportFor] = useState<string>() // 신고 사유 적는 메시지 id
+  const [msgReason, setMsgReason] = useState('')
+  const fileInput = useRef<HTMLInputElement>(null)
   const end = useRef<HTMLDivElement>(null)
   const input = useRef<HTMLInputElement>(null)
 
@@ -253,8 +257,21 @@ function Room({ teamId }: { teamId: string }) {
                     {m.side !== 'me' && m.photo && !m.hidden && (
                       <button className="danger" onClick={() => { reportPhoto(teamId, m.id); setAct(undefined) }}>🚩 사진 신고하고 가리기</button>
                     )}
+                    {m.side !== 'me' && !m.photo && !m.reported && (
+                      <button className="danger" onClick={() => { setReportFor(m.id); setMsgReason(''); setAct(undefined) }}>🚩 신고</button>
+                    )}
                   </div>
                 </div>
+              )}
+              {m.reported && <div className="reported-note">🚩 신고했어요. 운영팀이 확인해요.</div>}
+              {reportFor === m.id && (
+                <form className="report-msg" onSubmit={(e) => { e.preventDefault(); reportMessage(teamId, m.id, msgReason.trim() || '사유 미입력'); setReportFor(undefined) }}>
+                  <input autoFocus value={msgReason} onChange={(e) => setMsgReason(e.target.value)} placeholder="신고 사유 (예: 욕설, 불쾌한 말)" />
+                  <div className="row">
+                    <button type="button" className="btn ghost" onClick={() => setReportFor(undefined)}>취소</button>
+                    <button className="btn primary">이 메시지 신고</button>
+                  </div>
+                </form>
               )}
               {readOpen === m.id && m.readBy && (
                 <div className="read-list">
@@ -288,11 +305,21 @@ function Room({ teamId }: { teamId: string }) {
           </div>
         )}
         {photoError && <p className="error">{photoError}</p>}
+        {photoNotice && (
+          <div className="photo-notice">
+            <b>📷 사진 보내기 전에</b>
+            <p className="small">보낸 사진은 이 채팅방 사람들(최대 6명)에게 보여요. 다른 사람이 나온 사진은 그 사람 동의 없이 올리지 말아 주세요. 보낸 사진은 언제든 눌러서 삭제할 수 있어요. 사진첩 전체가 아니라 직접 고른 사진만 보내져요.</p>
+            <div className="row">
+              <button type="button" className="btn ghost" onClick={() => setPhotoNotice(false)}>취소</button>
+              <button type="button" className="btn primary" onClick={() => { markChatPhotoNotice(); setPhotoNotice(false); fileInput.current?.click() }}>알겠어요, 사진 고르기</button>
+            </div>
+          </div>
+        )}
         <form className="composer-row" onSubmit={send}>
-          <label className="icon-btn attach" aria-label="사진 보내기">
+          <button type="button" className="icon-btn attach" aria-label="사진 보내기" onClick={() => (user!.chatPhotoNotice ? fileInput.current?.click() : setPhotoNotice(true))}>
             📷
-            <input type="file" accept="image/*" hidden onChange={(e) => { sendPhoto(e.target.files?.[0]); e.target.value = '' }} />
-          </label>
+          </button>
+          <input ref={fileInput} type="file" accept="image/*" hidden onChange={(e) => { sendPhoto(e.target.files?.[0]); e.target.value = '' }} />
           <input ref={input} value={text} onChange={(e) => setText(e.target.value)} placeholder="메시지 보내기" />
           <button className="btn primary">전송</button>
         </form>

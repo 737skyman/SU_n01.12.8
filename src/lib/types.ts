@@ -13,6 +13,16 @@ export interface User {
   verified: boolean
   photo?: string // 프로필 사진 (작게 줄인 이미지 데이터)
   bio?: string // 한 줄 소개
+  consents?: Consents // 가입할 때 받은 동의 (언제 동의했는지 시각)
+  chatPhotoNotice?: boolean // 채팅 사진 안내를 봤는지
+}
+
+/** 동의 기록. 필수 3개 + 선택(프로필 사진). 값은 동의한 시각, 철회하면 비움 */
+export interface Consents {
+  age: number
+  terms: number
+  privacy: number
+  photo?: number
 }
 
 export interface Member {
@@ -41,6 +51,7 @@ export interface Team {
   public?: boolean // 3명 방에서 '상대 팀 찾기'를 골라 다른 팀에게 공개됨
   guest?: OpponentTeam // 링크로 초대한 상대 팀 (6명 방의 상대 팀, 3명 방의 '상대 팀 초대하기')
   guestCode?: string // 상대 팀 초대 코드 (3명 방)
+  publicApprovals?: string[] // '상대 팀 찾기'(공개)에 동의한 우리 팀원. 3명 모두 동의해야 공개
 }
 
 /** 받은 신청: 우리 팀 3명이 모두 수락해야 매칭됨 */
@@ -75,6 +86,7 @@ export interface ChatMessage {
   photo?: string // 사진 메시지 (작게 줄인 이미지 데이터)
   deleted?: boolean // 보낸 사람이 모두에게서 삭제함
   hidden?: boolean // 내가 신고해서 가린 사진
+  reported?: boolean // 내가 신고한 메시지
 }
 
 export interface Plan {

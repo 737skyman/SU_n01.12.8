@@ -22,9 +22,9 @@ export default function Join() {
   const mine = teams.find((t) => t.code === code || t.code === 'g-' + code)
 
   const title =
-    kind === 'six' ? `${leader}님이 6명 과팅 방에 초대했어요`
-    : kind === 'op' ? `'${teamName}' 팀이 과팅에 초대했어요`
-    : `${leader}님이 과팅 팀에 초대했어요`
+    kind === 'six' ? `${leader}님이 6명 과팅/학팅 방에 초대했어요`
+    : kind === 'op' ? `'${teamName}' 팀이 과팅/학팅에 초대했어요`
+    : `${leader}님이 과팅/학팅 팀에 초대했어요`
 
   return (
     <div className="page">
@@ -34,7 +34,7 @@ export default function Join() {
         {kind === 'six' ? (
           <p className="muted">방 이름: <b>{teamName}</b> · 남자 3명 + 여자 3명</p>
         ) : kind === 'op' ? (
-          <p className="muted">팀장 {leader} · 다른 사람 승인 없이, 참여하기를 누르면 바로 단체 채팅방에 들어가요</p>
+          <p className="muted">팀장 {leader} · 다른 사람 승인 없이, 참여하기를 누르면 바로 단체 채팅방에 들어가요. 먼저 나눈 대화도 볼 수 있어요.</p>
         ) : (
           <p className="muted">팀 이름: <b>{teamName}</b> · 코드 {code}</p>
         )}
@@ -57,7 +57,10 @@ export default function Join() {
       ) : kind === 'op' ? (
         <button className="btn primary big" onClick={() => nav(`/chat/${joinAsGuest(code, teamName, leader, guestName)}`)}>참여하기</button>
       ) : (
-        <button className="btn primary big" onClick={() => nav(`/team/${joinTeam(code, teamName, leader)}`)}>이 팀에 합류하기</button>
+        <>
+          <p className="small muted center">이미 상대 팀과 채팅방이 열린 팀이라면, 들어가면 그 채팅방의 지난 대화도 볼 수 있어요.</p>
+          <button className="btn primary big" onClick={() => nav(`/team/${joinTeam(code, teamName, leader)}`)}>이 팀에 합류하기</button>
+        </>
       )}
       <p className="small muted center">시제품 안내: 서버 연결 전이라 들어간 결과는 이 기기에만 보여요.</p>
     </div>

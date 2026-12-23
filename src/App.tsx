@@ -8,6 +8,7 @@ import TeamPage from './pages/TeamPage'
 import HomePage from './pages/HomePage'
 import CalendarPage from './pages/CalendarPage'
 import ProfilePage from './pages/ProfilePage'
+import PolicyPage from './pages/PolicyPage'
 import Join from './pages/Join'
 import MatchPage from './pages/MatchPage'
 import ChatPage from './pages/ChatPage'
@@ -17,7 +18,7 @@ import { useApp } from './lib/store'
 /** 가입(학교 인증)을 마친 사람만 들어올 수 있는 화면 */
 function RequireUser({ children }: { children: ReactElement }) {
   const { user } = useApp()
-  if (!user?.verified) return <Navigate to="/signup" replace />
+  if (!user?.verified) return <Navigate to="/" replace />
   return children
 }
 
@@ -35,6 +36,7 @@ export default function App() {
         <Route path="/match" element={<RequireUser><MatchPage /></RequireUser>} />
         <Route path="/match/:id" element={<RequireUser><MatchPage /></RequireUser>} />
         <Route path="/profile" element={<RequireUser><ProfilePage /></RequireUser>} />
+        <Route path="/policy/:kind" element={<PolicyPage />} />
         <Route path="/calendar" element={<RequireUser><CalendarPage /></RequireUser>} />
         <Route path="/plan" element={<Navigate to="/chat" replace />} />
         <Route path="/chat" element={<RequireUser><ChatList /></RequireUser>} />

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
-import { affiliations, approveIncoming, goPublic, cancelMatch, declineIncoming, dismissRejected, opponentById, opponents, requestMatch, teamById, teamFull, teamStatus, useApp } from '../lib/store'
+import { affiliations, approveIncoming, cancelMatch, declineIncoming, dismissRejected, opponentById, opponents, requestMatch, teamById, teamFull, teamStatus, useApp } from '../lib/store'
 
 type Filter = 'all' | 'other' | 'same'
 
@@ -13,6 +13,7 @@ export default function MatchPage() {
 function PickTeam() {
   const { teams = [] } = useApp()
   const ready = teams.filter((t) => teamFull(t) && t.match?.status !== 'accepted' && t.kind !== 'six' && !t.guest)
+  // 공개 동의 전인 팀은 팀 화면으로 가서 동의부터
   return (
     <div className="page">
       <h2>어느 팀으로 신청할까요?</h2>
@@ -23,7 +24,7 @@ function PickTeam() {
           <span className="small muted">{teamStatus(t)} ›</span>
         </Link>
       ))}
-      <Link className="btn ghost" to="/team/new">+ 새 과팅 방 만들기</Link>
+      <Link className="btn ghost" to="/team/new">+ 새 과팅/학팅 방 만들기</Link>
     </div>
   )
 }
@@ -40,14 +41,12 @@ function FindOpponent({ teamId }: { teamId: string }) {
     if (prev.current !== 'accepted' && match?.status === 'accepted') nav(`/chat/${teamId}`)
     prev.current = match?.status
   }, [match?.status, nav, teamId])
-  // 이 화면에 들어오면 = '상대 팀 찾기'를 고른 것. 우리 팀이 다른 팀에게 공개됨
-  useEffect(() => {
-    if (team && teamFull(team)) goPublic(teamId)
-  }, [teamId, !!team && teamFull(team)])
 
   if (!team) return <PickTeam />
   // 6명 방, 아는 팀을 초대한 방은 공개 매칭을 쓰지 않음
   if ((team.kind === 'six' || team.guest) && !match) return <Navigate to={`/team/${team.id}`} replace />
+  // 공개는 팀원 3명이 모두 동의해야 함. 아직이면 팀 화면에서 동의부터
+  if (teamFull(team) && !team.public && !match && !team.incoming) return <Navigate to={`/team/${team.id}`} replace />
 
   if (!teamFull(team)) {
     return (
@@ -78,7 +77,7 @@ function FindOpponent({ teamId }: { teamId: string }) {
           </>
         ) : (
           <>
-            <h2>'{op.name}' 팀과 과팅 중이에요</h2>
+            <h2>'{op.name}' 팀과 과팅/학팅 중이에요</h2>
             <div className="aff center-row">{affiliations(op.members, op.school).map((a) => <span key={a}>{a}</span>)}</div>
             <Link className="btn primary big" to={`/chat/${team.id}`}>단체 채팅방으로</Link>
           </>
@@ -142,7 +141,7 @@ function FindOpponent({ teamId }: { teamId: string }) {
           <div className="small muted">평균 {o.avgAge}세 · {o.gender === 'F' ? '여' : '남'}</div>
           <p>{o.intro}</p>
           <div className="tags">{o.tags.map((t) => <span key={t}>#{t}</span>)}</div>
-          <button className="btn primary" onClick={() => requestMatch(team.id, o.id)}>과팅 신청</button>
+          <button className="btn primary" onClick={() => requestMatch(team.id, o.id)}>과팅/학팅 신청</button>
         </div>
       ))}
     </div>

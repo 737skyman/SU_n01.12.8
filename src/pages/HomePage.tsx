@@ -42,8 +42,8 @@ export default function HomePage() {
         <span className="muted">›</span>
       </Link>
 
-      <div className="team-head"><b>내 과팅 {teams.length > 0 && <span className="muted">{teams.length}</span>}</b></div>
-      {teams.length === 0 && <p className="muted small">아직 진행 중인 과팅이 없어요. 함께 갈 친구 2명과 팀을 만들어 보세요.</p>}
+      <div className="team-head"><b>내 과팅/학팅 {teams.length > 0 && <span className="muted">{teams.length}</span>}</b></div>
+      {teams.length === 0 && <p className="muted small">아직 진행 중인 과팅/학팅이 없어요. 함께 갈 친구 2명과 팀을 만들어 보세요.</p>}
 
       {sorted.map((t) => {
         const op = opponentById(t.match?.opponentId)
@@ -67,19 +67,19 @@ export default function HomePage() {
               {confirmed && (ending === t.id ? (
                 <button className="btn ghost" onClick={() => { finishMatch(t.id); setEnding(undefined) }}>정말 마치기</button>
               ) : (
-                <button className="btn ghost" onClick={() => setEnding(t.id)}>과팅 마치기</button>
+                <button className="btn ghost" onClick={() => setEnding(t.id)}>과팅/학팅 마치기</button>
               ))}
             </div>
           </div>
         )
       })}
 
-      <Link className="btn ghost big" to="/team/new">+ 새 과팅 방 만들기</Link>
+      <Link className="btn ghost big" to="/team/new">+ 새 과팅/학팅 방 만들기</Link>
 
       <div className="card">
-        <b>지난 과팅</b>
+        <b>지난 과팅/학팅</b>
         {history.length === 0 ? (
-          <p className="muted small">아직 기록이 없어요. 과팅을 마치면 여기에 쌓여요.</p>
+          <p className="muted small">아직 기록이 없어요. 과팅/학팅을 마치면 여기에 쌓여요.</p>
         ) : (
           <ul className="history">
             {history.map((h) => (

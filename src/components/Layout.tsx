@@ -29,7 +29,7 @@ export default function Layout() {
         </button>
       </div>
       <header className="top">
-        <Link to={user?.verified ? '/home' : '/'} className="logo">과팅</Link>
+        <Link to={user?.verified ? '/home' : '/'} className="logo">과팅/학팅</Link>
         {user?.verified ? <Link to="/profile" className="me">{user.school} · {user.name} ✓</Link> : user && <span className="me">{user.school} · {user.name} ✓</span>}
       </header>
       <main>

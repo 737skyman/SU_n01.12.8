@@ -8,7 +8,7 @@
  */
 import { useSyncExternalStore } from 'react'
 import { DEMO_FRIENDS, DEMO_GUESTS, DEMO_OPPONENTS, DEMO_REPLIES } from './data'
-import type { AppState, CalEvent, ChatMessage, Match, Member, OpponentTeam, PendingVerify, Team, User } from './types'
+import type { AppState, CalEvent, ChatMessage, Consents, Match, Member, OpponentTeam, PendingVerify, Team, User } from './types'
 
 const KEY = 'gwating-demo-v1'
 const TEAM_SIZE = 3
@@ -91,6 +91,17 @@ export function confirmVerify(code: string): boolean {
   const user: User = { ...p.draft, id: uid(), verified: true }
   set({ ...state, user, pendingVerify: undefined })
   return true
+}
+
+/** 선택 동의(프로필 사진) 하기/철회. 철회하면 올린 프로필 사진도 지움 */
+export function setPhotoConsent(on: boolean) {
+  const u = state.user!
+  const consents: Consents = { ...u.consents!, photo: on ? Date.now() : undefined }
+  set({ ...state, user: { ...u, consents, ...(on ? {} : { photo: undefined }) } })
+}
+
+export function markChatPhotoNotice() {
+  set({ ...state, user: { ...state.user!, chatPhotoNotice: true } })
 }
 
 /** 프로필 수정. 학교·이메일·출생연도·성별은 인증과 묶여 있어 여기서 바꾸지 않음 */
@@ -257,12 +268,32 @@ export function cancelGuestInvite(teamId: string) {
   updateTeam(teamId, (t) => (t.match ? t : { ...t, guestCode: undefined, guest: undefined }))
 }
 
-/** 3명 방: '상대 팀 찾기'를 고르면 다른 팀에게 공개됨 */
-export function goPublic(teamId: string) {
+/**
+ * 3명 방: '상대 팀 찾기'(다른 팀에게 공개). 한 명이 누르면 공개 요청이 되고,
+ * 우리 팀 3명이 모두 동의해야 실제로 공개됨 (내 정보가 공개되는 걸 각자 확인)
+ */
+export function requestPublic(teamId: string) {
   const t = teamById(teamId)
-  if (!t || t.public || t.kind === 'six' || t.guest) return
-  updateTeam(teamId, (x) => ({ ...x, public: true }))
-  if (teamFull(t) && !t.match) demoIncoming(teamId)
+  if (!t || t.public || t.kind === 'six' || t.guest || !teamFull(t)) return
+  const meName = state.user!.name
+  updateTeam(teamId, (x) => ({ ...x, publicApprovals: [...new Set([...(x.publicApprovals ?? []), meName])] }))
+  // 시연 모드: 나머지 팀원이 차례로 동의
+  t.members.filter((m) => !m.isMe).forEach((m, k) => {
+    setTimeout(() => {
+      updateTeam(teamId, (x) => {
+        if (!x.publicApprovals || x.public) return x
+        const publicApprovals = [...new Set([...x.publicApprovals, m.name])]
+        const done = x.members.every((mm) => publicApprovals.includes(mm.isMe ? meName : mm.name))
+        return { ...x, publicApprovals, public: done || undefined }
+      })
+      const now = teamById(teamId)
+      if (now?.public && !now.match) demoIncoming(teamId)
+    }, 900 * (k + 1))
+  })
+}
+
+export function cancelPublic(teamId: string) {
+  updateTeam(teamId, (t) => (t.public ? t : { ...t, publicApprovals: undefined }))
 }
 
 export const guestFull = (t: Team) => (t.guest?.members.length ?? 0) >= TEAM_SIZE
@@ -338,7 +369,8 @@ export function removeMember(teamId: string, memberId: string) {
     } else if (match?.status === 'requested') {
       match = undefined // 신청 대기 중이었다면 3명이 아니게 되므로 신청 취소
     }
-    return { ...t, members, incoming, match }
+    const publicApprovals = t.publicApprovals?.filter((n) => n !== out.name)
+    return { ...t, members, incoming, match, publicApprovals }
   })
 }
 
@@ -364,6 +396,7 @@ export function teamStatus(t: Team): string {
   if (!teamFull(t)) return `팀원 모으는 중 ${t.members.length}/${TEAM_SIZE}`
   if (t.incoming && !t.match) return '📩 받은 신청이 있어요'
   if (t.guest && !t.match) return '상대 팀 초대 링크 보냄 · 들어오길 기다리는 중'
+  if (!t.match && !t.public && t.publicApprovals) return `공개 동의 받는 중 ${t.publicApprovals.length}/${t.members.length}`
   if (!t.match && !t.public) return '상대를 만날 방법 고르기 전'
   if (!t.match) return '상대 팀 찾는 중 (우리 팀 공개됨)'
   if (t.match.status === 'requested') return '상대 팀 답 기다리는 중'
@@ -665,6 +698,13 @@ export function reportPhoto(teamId: string, msgId: string) {
   const opponentId = t.match!.opponentId
   set({ ...state, reports: [...state.reports, { opponentId, reason: '부적절한 사진 (메시지 ' + msgId + ')', at: Date.now() }] })
   updateMatch(teamId, (m) => ({ ...m, messages: m.messages.map((x) => (x.id === msgId ? { ...x, hidden: true } : x)) }))
+}
+
+/** 글 메시지 신고: 신고 기록을 남기고 그 말풍선에 '신고함' 표시 */
+export function reportMessage(teamId: string, msgId: string, reason: string) {
+  const t = teamById(teamId)!
+  set({ ...state, reports: [...state.reports, { opponentId: t.match!.opponentId, reason: `메시지 신고: ${reason} (메시지 ${msgId})`, at: Date.now() }] })
+  updateMatch(teamId, (m) => ({ ...m, messages: m.messages.map((x) => (x.id === msgId ? { ...x, reported: true } : x)) }))
 }
 
 /** 가린 사진을 내가 원할 때만 다시 보기 */

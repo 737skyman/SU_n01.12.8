@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import { QRCodeSVG } from 'qrcode.react'
 import {
-  addDemoFriend, addDemoGuest, cancelGuestInvite, createTeam, goPublic, guestFull, guestInviteLink, inviteLink, isLeader, leaveTeam,
+  addDemoFriend, addDemoGuest, cancelGuestInvite, cancelPublic, createTeam, requestPublic, guestFull, guestInviteLink, inviteLink, isLeader, leaveTeam,
   genderLabel, removeMember, startGuestInvite, TEAM_SIZE, teamById, teamFull, useApp,
 } from '../lib/store'
 import type { Member } from '../lib/types'
@@ -28,10 +28,10 @@ export default function TeamPage() {
         className="page"
         onSubmit={(e) => {
           e.preventDefault()
-          if (name.trim()) nav(`/team/${createTeam(name.trim(), intro.trim(), kind)}`, { replace: true })
+          if (name.trim()) nav(`/team/${createTeam(name.trim(), kind === 'six' ? '' : intro.trim(), kind)}`, { replace: true })
         }}
       >
-        <h2>새 과팅 방 만들기</h2>
+        <h2>새 과팅/학팅 방 만들기</h2>
         <p className="muted small">어떤 방을 만들까요? 만든 방은 다른 팀에게 자동으로 공개되지 않아요.</p>
         <div className="kind-pick">
           <button type="button" className={kind === 'three' ? 'on' : ''} onClick={() => setKind('three')}>
@@ -47,7 +47,7 @@ export default function TeamPage() {
         </div>
         <label>{kind === 'six' ? '방 이름' : '팀 이름'}<input value={name} onChange={(e) => setName(e.target.value)} placeholder={kind === 'six' ? '예: 경영×국문 과팅' : `예: ${user!.dept} 동기들`} maxLength={15} /></label>
         {kind === 'six' && <p className="hint">가입할 때 입력한 성별대로 남자 3명·여자 3명 두 팀으로 자동으로 나뉘어요. 자기 성별 쪽이 3명 차면 더 들어올 수 없어요.</p>}
-        <label>한 줄 소개<textarea value={intro} onChange={(e) => setIntro(e.target.value)} placeholder="어떤 분위기의 팀인지 적어 주세요" maxLength={80} rows={3} /></label>
+        {kind === 'three' && <label>한 줄 소개<textarea value={intro} onChange={(e) => setIntro(e.target.value)} placeholder="어떤 분위기의 팀인지 적어 주세요" maxLength={80} rows={3} /></label>}
         <button className="btn primary big" disabled={!name.trim()}>방 만들기</button>
         <p className="muted small center">친구에게 초대 링크를 받았다면, 그 링크를 열면 바로 합류돼요.</p>
       </form>
@@ -63,7 +63,7 @@ export default function TeamPage() {
   async function share(link: string, text: string) {
     try {
       if (!navigator.share) throw new Error('no share')
-      await navigator.share({ title: '과팅 초대', text, url: link })
+      await navigator.share({ title: '과팅/학팅 초대', text, url: link })
     } catch (e) {
       if ((e as Error).name === 'AbortError') return // 사용자가 공유 창을 닫음
       try {
@@ -109,7 +109,7 @@ export default function TeamPage() {
             <p className="small muted">6명 모두에게 이 링크나 QR을 보내 주세요. 링크를 열면 성별대로 바로 들어와요.</p>
             <QRCodeSVG value={link} size={156} />
             <div className="code-line">초대 코드 <b>{team.code}</b></div>
-            <button className="btn primary" onClick={() => share(link, `'${team.name}' 과팅 방에 들어와! ${link}`)}>{copied ? '링크 복사됨!' : '초대 링크 보내기'}</button>
+            <button className="btn primary" onClick={() => share(link, `'${team.name}' 과팅/학팅 방에 들어와! ${link}`)}>{copied ? '링크 복사됨!' : '초대 링크 보내기'}</button>
           </div>
           <div className="demo-col">
             <button className="btn ghost" disabled={full} onClick={() => addDemoFriend(team.id)}>{`시연용: ${genderLabel(team.gender)} 한 명 들어오기`}</button>
@@ -122,7 +122,7 @@ export default function TeamPage() {
             <p className="small muted">친구에게 이 링크나 QR을 보여 주세요</p>
             <QRCodeSVG value={link} size={156} />
             <div className="code-line">초대 코드 <b>{team.code}</b></div>
-            <button className="btn primary" onClick={() => share(link, `과팅 팀 '${team.name}'에 들어와! ${link}`)}>{copied ? '링크 복사됨!' : '초대 링크 보내기'}</button>
+            <button className="btn primary" onClick={() => share(link, `과팅/학팅 팀 '${team.name}'에 들어와! ${link}`)}>{copied ? '링크 복사됨!' : '초대 링크 보내기'}</button>
           </div>
           <button className="btn ghost" onClick={() => addDemoFriend(team.id)}>시연용: 친구가 링크로 들어온 것처럼 하기</button>
         </>
@@ -132,7 +132,7 @@ export default function TeamPage() {
             <b>{team.match ? `'${guest!.name}' 나머지 분들도 이 링크로 들어와요` : '상대 팀에게 이 링크나 QR을 보내 주세요'}</b>
             <p className="small muted">받은 사람이 각자 "참여하기"만 누르면 바로 단체 채팅방에 들어와요. 3명이 다 들어오면 링크는 닫혀요. 다른 팀에게는 공개되지 않아요.</p>
             <QRCodeSVG value={gLink} size={156} />
-            <button className="btn primary" onClick={() => share(gLink, `'${team.name}' 팀이 과팅에 초대했어요! ${gLink}`)}>{copied ? '링크 복사됨!' : '상대 팀 초대 링크 보내기'}</button>
+            <button className="btn primary" onClick={() => share(gLink, `'${team.name}' 팀이 과팅/학팅에 초대했어요! ${gLink}`)}>{copied ? '링크 복사됨!' : '상대 팀 초대 링크 보내기'}</button>
           </div>
           <button className="btn ghost" onClick={() => addDemoGuest(team.id)}>시연용: 상대 팀 사람이 링크로 들어온 것처럼 하기</button>
           {team.match ? (
@@ -144,7 +144,18 @@ export default function TeamPage() {
       ) : team.match?.status === 'accepted' ? (
         <Link className="btn primary big" to={`/chat/${team.id}`}>단체 채팅방으로</Link>
       ) : team.match || team.public || team.incoming ? (
-        <Link className="btn primary big" to={`/match/${team.id}`}>상대 팀 찾기 화면으로</Link>
+        <Link className="btn primary big" to={`/match/${team.id}`}>{team.public && !team.match && !team.incoming ? '공개됐어요! 상대 팀 찾으러 가기' : '상대 팀 찾기 화면으로'}</Link>
+      ) : team.publicApprovals ? (
+        <div className="card center">
+          <b>우리 팀 공개 동의 받는 중 {team.publicApprovals.length}/{team.members.length}</b>
+          <p className="small muted">상대 팀 찾기를 하면 우리 팀 닉네임·학교·학과·학번·성별·평균 나이가 다른 팀에게 보여요. 3명 모두 동의해야 공개돼요.</p>
+          <div className="approvals center-row">
+            {team.members.map((m) => (
+              <span key={m.id} className={team.publicApprovals!.includes(m.name) ? 'ok' : ''}>{team.publicApprovals!.includes(m.name) ? '✓ ' : ''}{m.name}</span>
+            ))}
+          </div>
+          <button className="link" onClick={() => cancelPublic(team.id)}>공개 취소</button>
+        </div>
       ) : inviting ? (
         <form className="card" onSubmit={(e) => { e.preventDefault(); startGuestInvite(team.id, guestName.trim()); setInviting(false) }}>
           <b>어떤 팀을 초대할까요?</b>
@@ -160,8 +171,8 @@ export default function TeamPage() {
           <p className="small muted">상대 팀을 어떻게 만날까요?</p>
           <button className="btn primary big" onClick={() => setInviting(true)}>상대 팀 초대하기</button>
           <p className="small muted">이미 만나기로 한 팀이 있을 때. 링크로 바로 같은 채팅방에 들어와요.</p>
-          <button className="btn ghost big" onClick={() => { goPublic(team.id); nav(`/match/${team.id}`) }}>상대 팀 찾기</button>
-          <p className="small muted">새로운 팀을 만나고 싶을 때. 다른 팀에게 우리 팀이 공개돼요.</p>
+          <button className="btn ghost big" onClick={() => requestPublic(team.id)}>상대 팀 찾기</button>
+          <p className="small muted">새로운 팀을 만나고 싶을 때. 다른 팀에게 우리 팀이 공개돼요. 팀원 3명이 모두 동의해야 공개돼요.</p>
         </div>
       )}
 

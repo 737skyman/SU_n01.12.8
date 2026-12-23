@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { PrivacyText, TermsText } from '../components/PolicyText'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import SearchSelect, { type Option } from '../components/SearchSelect'
 import { ALL_SCHOOLS, CAPITAL_REGIONS, DEPARTMENTS, schoolByName } from '../lib/schools'
@@ -26,7 +27,10 @@ export default function Signup() {
   const [emailId, setEmailId] = useState('')
   const [domainPick, setDomainPick] = useState('')
   const [customDomain, setCustomDomain] = useState('')
-  const [agree, setAgree] = useState(false)
+  // 동의: 필수 3개(나이·약관·개인정보) + 선택 1개(프로필 사진). 필수와 선택을 따로 체크
+  const [ag, setAg] = useState({ age: false, terms: false, privacy: false, photo: false })
+  const [open, setOpen] = useState<'terms' | 'privacy'>()
+  const allOn = ag.age && ag.terms && ag.privacy && ag.photo
   const [error, setError] = useState('')
 
   const info = schoolByName(school)
@@ -39,10 +43,12 @@ export default function Signup() {
     if (!realName.trim() || !name.trim() || !dept.trim() || !emailId.trim()) return setError('빈칸을 모두 채워 주세요.')
     if (!/^[가-힣a-zA-Z\s]{2,20}$/.test(realName.trim())) return setError('이름은 한글이나 영문으로 2~20자 적어 주세요.')
     if (!info) return setError('학교를 목록에서 골라 주세요. 돋보기 칸에 학교 이름을 입력하면 찾을 수 있어요.')
-    if (!isAdult(birthYear)) return setError('만 19세 이상 대학생만 가입할 수 있어요.')
+    if (!isAdult(birthYear)) return setError(`19세 이상(연 나이, ${thisYear - 19}년생까지)만 가입할 수 있어요.`)
     if (!emailMatchesSchool(email, domains)) return setError('학교 이메일 주소가 맞는지 확인해 주세요.')
-    if (!agree) return setError('이용 약관과 개인정보 안내에 동의해 주세요.')
-    startVerify({ realName: realName.trim(), name: name.trim(), school, dept: dept.trim(), admissionYear, birthYear, gender, email })
+    if (!ag.age || !ag.terms || !ag.privacy) return setError('필수 동의 3개에 체크해 주세요.')
+    const now = Date.now()
+    const consents = { age: now, terms: now, privacy: now, ...(ag.photo && { photo: now }) }
+    startVerify({ realName: realName.trim(), name: name.trim(), school, dept: dept.trim(), admissionYear, birthYear, gender, email, consents })
     const next = params.get('next')
     nav('/verify' + (next ? `?next=${encodeURIComponent(next)}` : ''))
   }
@@ -53,10 +59,10 @@ export default function Signup() {
       <p className="muted small">학교 이메일로 재학생임을 확인해요.</p>
 
       <div className="row">
-        <label>이름 (실명)<input value={realName} onChange={(e) => setRealName(e.target.value)} placeholder="예: 전주환" maxLength={20} autoComplete="name" /></label>
-        <label>닉네임<input value={name} onChange={(e) => setName(e.target.value)} placeholder="예: 주환" maxLength={10} /></label>
+        <label>이름 (실명)<input value={realName} onChange={(e) => setRealName(e.target.value)} placeholder="예: 김하늘" maxLength={20} autoComplete="name" /></label>
+        <label>닉네임<input value={name} onChange={(e) => setName(e.target.value)} placeholder="예: 하늘" maxLength={10} /></label>
       </div>
-      <p className="hint">실명은 인증과 안전 관리에만 쓰이고, 상대 팀에게는 닉네임만 보여요.</p>
+      <p className="hint">실명은 본인 확인과 안전 관리(신고 처리)에만 쓰이고 상대에게 보이지 않아요. 상대에게는 닉네임·학교·학과·학번·성별이 보여요.</p>
 
       <label>학교
         <SearchSelect
@@ -112,10 +118,33 @@ export default function Signup() {
           )}
         </div>
       </label>
-      <label className="check">
-        <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} />
-        <span>만 19세 이상이며, 이용 약관과 개인정보 수집·이용에 동의합니다. <em className="muted">(시제품: 약관 미작성)</em></span>
-      </label>
+      <div className="consents card">
+        <label className="check all">
+          <input type="checkbox" checked={allOn} onChange={(e) => { const v = e.target.checked; setAg({ age: v, terms: v, privacy: v, photo: v }) }} />
+          <b>모두 동의하기 <span className="muted small">(선택 포함)</span></b>
+        </label>
+        <label className="check">
+          <input type="checkbox" checked={ag.age} onChange={(e) => setAg({ ...ag, age: e.target.checked })} />
+          <span><em className="req">필수</em> 19세 이상이에요 <span className="muted">(연 나이 기준, {thisYear - 19}년생까지)</span></span>
+        </label>
+        <label className="check">
+          <input type="checkbox" checked={ag.terms} onChange={(e) => setAg({ ...ag, terms: e.target.checked })} />
+          <span><em className="req">필수</em> 이용약관 동의</span>
+          <button type="button" className="link" onClick={(e) => { e.preventDefault(); setOpen(open === 'terms' ? undefined : 'terms') }}>{open === 'terms' ? '접기' : '보기'}</button>
+        </label>
+        {open === 'terms' && <TermsText />}
+        <label className="check">
+          <input type="checkbox" checked={ag.privacy} onChange={(e) => setAg({ ...ag, privacy: e.target.checked })} />
+          <span><em className="req">필수</em> 개인정보 수집·이용 동의</span>
+          <button type="button" className="link" onClick={(e) => { e.preventDefault(); setOpen(open === 'privacy' ? undefined : 'privacy') }}>{open === 'privacy' ? '접기' : '보기'}</button>
+        </label>
+        {open === 'privacy' && <PrivacyText />}
+        <label className="check">
+          <input type="checkbox" checked={ag.photo} onChange={(e) => setAg({ ...ag, photo: e.target.checked })} />
+          <span><em className="opt">선택</em> 프로필 사진 수집·이용 동의 <span className="muted">· 상대 팀에게 보여요. 안 해도 앱을 모두 쓸 수 있고, 언제든 철회하면 사진도 지워져요.</span></span>
+        </label>
+        <p className="hint">채팅 사진은 사진첩 전체가 아니라 직접 고른 사진만 보내요. 그래서 사진첩 접근 허용 창은 뜨지 않아요.</p>
+      </div>
 
       {error && <p className="error">{error}</p>}
       <button className="btn primary big" type="submit">인증 코드 받기</button>
