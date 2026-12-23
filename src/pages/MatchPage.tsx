@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
+import { MemberList } from '../components/ProfileView'
 import { affiliations, approveIncoming, cancelMatch, declineIncoming, dismissRejected, opponentById, opponents, requestMatch, teamById, teamFull, teamStatus, useApp } from '../lib/store'
 
 type Filter = 'all' | 'other' | 'same'
@@ -12,7 +13,8 @@ export default function MatchPage() {
 
 function PickTeam() {
   const { teams = [] } = useApp()
-  const ready = teams.filter((t) => teamFull(t) && t.match?.status !== 'accepted')
+  const ready = teams.filter((t) => teamFull(t) && t.match?.status !== 'accepted' && t.kind !== 'six' && !t.guest)
+  // 공개 동의 전인 팀은 팀 화면으로 가서 동의부터
   return (
     <div className="page">
       <h2>어느 팀으로 신청할까요?</h2>
@@ -23,7 +25,7 @@ function PickTeam() {
           <span className="small muted">{teamStatus(t)} ›</span>
         </Link>
       ))}
-      <Link className="btn ghost" to="/team/new">+ 새 과팅 팀 만들기</Link>
+      <Link className="btn ghost" to="/team/new">+ 새 과팅/학팅 방 만들기</Link>
     </div>
   )
 }
@@ -33,6 +35,8 @@ function FindOpponent({ teamId }: { teamId: string }) {
   const team = teamById(teamId)
   const match = team?.match
   const [filter, setFilter] = useState<Filter>('all')
+  const [showProfile, setShowProfile] = useState<string>() // 프로필을 펼친 상대 팀 id
+  const [sure, setSure] = useState<string>() // 한 번 더 확인 중: 'accept' | 'decline' | 신청할 팀 id
   const nav = useNavigate()
   const prev = useRef(match?.status)
   // 기다리던 중 매칭이 성사되면 바로 그 과팅의 단체 채팅방으로 이동
@@ -42,6 +46,10 @@ function FindOpponent({ teamId }: { teamId: string }) {
   }, [match?.status, nav, teamId])
 
   if (!team) return <PickTeam />
+  // 6명 방, 아는 팀을 초대한 방은 공개 매칭을 쓰지 않음
+  if ((team.kind === 'six' || team.guest) && !match) return <Navigate to={`/team/${team.id}`} replace />
+  // 공개는 팀원 3명이 모두 동의해야 함. 아직이면 팀 화면에서 동의부터
+  if (teamFull(team) && !team.public && !match && !team.incoming) return <Navigate to={`/team/${team.id}`} replace />
 
   if (!teamFull(team)) {
     return (
@@ -72,7 +80,7 @@ function FindOpponent({ teamId }: { teamId: string }) {
           </>
         ) : (
           <>
-            <h2>'{op.name}' 팀과 과팅 중이에요</h2>
+            <h2>'{op.name}' 팀과 과팅/학팅 중이에요</h2>
             <div className="aff center-row">{affiliations(op.members, op.school).map((a) => <span key={a}>{a}</span>)}</div>
             <Link className="btn primary big" to={`/chat/${team.id}`}>단체 채팅방으로</Link>
           </>
@@ -93,7 +101,7 @@ function FindOpponent({ teamId }: { teamId: string }) {
     <div className="page">
       <div>
         <h2>상대 팀 찾기</h2>
-        <p className="small muted">'{team.name}' 팀으로 신청해요</p>
+        <p className="small muted">'{team.name}' 팀으로 신청해요 · 🌐 우리 팀도 다른 팀에게 공개돼요</p>
       </div>
       {inc && incOp && (
         <div className="card incoming" style={{ '--c': 'var(--brand)' } as React.CSSProperties}>
@@ -107,13 +115,36 @@ function FindOpponent({ teamId }: { teamId: string }) {
               </span>
             ))}
           </div>
+          {showProfile === incOp.id ? (
+            <MemberList members={incOp.members} school={incOp.school} gender={incOp.gender} label={`평균 ${incOp.avgAge}세 · 누르면 프로필`} />
+          ) : (
+            <button className="link" onClick={() => setShowProfile(incOp.id)}>팀 프로필 보기</button>
+          )}
           <p className="small muted">우리 팀 3명이 모두 수락해야 매칭돼요.</p>
           {iApproved ? (
             <p className="small"><b>수락했어요.</b> 다른 팀원을 기다리는 중…</p>
+          ) : sure === 'accept' ? (
+            <div className="confirm">
+              <b>'{incOp.name}' 팀의 신청을 수락할까요?</b>
+              <p className="small muted">우리 팀 3명이 모두 수락하면 6명 단체 채팅방이 바로 열려요.</p>
+              <div className="row">
+                <button className="btn ghost" onClick={() => setSure(undefined)}>취소</button>
+                <button className="btn primary" onClick={() => { approveIncoming(team.id); setSure(undefined) }}>수락하기</button>
+              </div>
+            </div>
+          ) : sure === 'decline' ? (
+            <div className="confirm">
+              <b>정말 거절할까요?</b>
+              <p className="small muted">거절하면 되돌릴 수 없고, 이 팀의 신청은 사라져요.</p>
+              <div className="row">
+                <button className="btn ghost" onClick={() => setSure(undefined)}>취소</button>
+                <button className="btn danger-btn" onClick={() => { declineIncoming(team.id); setSure(undefined) }}>거절하기</button>
+              </div>
+            </div>
           ) : (
             <div className="row">
-              <button className="btn ghost" onClick={() => declineIncoming(team.id)}>거절</button>
-              <button className="btn primary" onClick={() => approveIncoming(team.id)}>수락</button>
+              <button className="btn ghost" onClick={() => setSure('decline')}>거절</button>
+              <button className="btn primary" onClick={() => setSure('accept')}>수락</button>
             </div>
           )}
         </div>
@@ -136,7 +167,23 @@ function FindOpponent({ teamId }: { teamId: string }) {
           <div className="small muted">평균 {o.avgAge}세 · {o.gender === 'F' ? '여' : '남'}</div>
           <p>{o.intro}</p>
           <div className="tags">{o.tags.map((t) => <span key={t}>#{t}</span>)}</div>
-          <button className="btn primary" onClick={() => requestMatch(team.id, o.id)}>과팅 신청</button>
+          {showProfile === o.id ? (
+            <MemberList members={o.members} school={o.school} gender={o.gender} label="팀원 · 누르면 프로필" />
+          ) : (
+            <button className="link left" onClick={() => setShowProfile(o.id)}>팀 프로필 보기</button>
+          )}
+          {sure === o.id ? (
+            <div className="confirm">
+              <b>'{o.name}' 팀에 신청할까요?</b>
+              <p className="small muted">상대 팀이 수락하면 6명 단체 채팅방이 바로 열려요.</p>
+              <div className="row">
+                <button className="btn ghost" onClick={() => setSure(undefined)}>취소</button>
+                <button className="btn primary" onClick={() => { requestMatch(team.id, o.id); setSure(undefined) }}>신청하기</button>
+              </div>
+            </div>
+          ) : (
+            <button className="btn primary" onClick={() => setSure(o.id)}>과팅/학팅 신청</button>
+          )}
         </div>
       ))}
     </div>
