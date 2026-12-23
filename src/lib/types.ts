@@ -37,6 +37,10 @@ export interface Team {
   color?: string // 채팅방·카드 구분용 색
   incoming?: IncomingRequest // 다른 팀이 우리 팀에 보낸 과팅 신청
   declinedBy?: string[] // 우리 신청을 거절한 상대 팀 (다시 안 보이게)
+  kind?: 'three' | 'six' // 방 종류: 3명 방(우리 팀 먼저) / 6명 방(상대 팀이 이미 정해짐). 비어 있으면 3명 방
+  public?: boolean // 3명 방에서 '상대 팀 찾기'를 골라 다른 팀에게 공개됨
+  guest?: OpponentTeam // 링크로 초대한 상대 팀 (6명 방의 상대 팀, 3명 방의 '상대 팀 초대하기')
+  guestCode?: string // 상대 팀 초대 코드 (3명 방)
 }
 
 /** 받은 신청: 우리 팀 3명이 모두 수락해야 매칭됨 */
@@ -56,6 +60,7 @@ export interface OpponentTeam {
   tags: string[]
   members: Member[]
   demoDecline?: boolean // 시연용: 신청하면 거절하는 팀
+  invited?: boolean // 링크로 초대해서 들어온 팀 (공개 목록에 없음)
 }
 
 export interface ChatMessage {

@@ -1,14 +1,17 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import Avatar from '../components/Avatar'
-import { affiliations, finishMatch, fmtDate, opponentById, teamColor, teamFull, teamStatus, useApp } from '../lib/store'
+import { affiliations, finishMatch, fmtDate, opponentById, teamColor, teamFull, teamStatus, useApp, roomTitle } from '../lib/store'
 import type { Team } from '../lib/types'
 
 /** 다음에 할 일 버튼 (팀 상태에 따라) */
 function nextAction(t: Team): { to: string; label: string } {
+  if (t.kind === 'six' && !t.match) return { to: `/team/${t.id}`, label: '6명 초대하기' }
   if (!teamFull(t) && t.match?.status === 'accepted') return { to: `/team/${t.id}`, label: '새 팀원 초대하기' }
   if (!teamFull(t)) return { to: `/team/${t.id}`, label: '친구 초대하기' }
   if (!t.match && t.incoming) return { to: `/match/${t.id}`, label: '받은 신청 보기' }
+  if (!t.match && t.guest) return { to: `/team/${t.id}`, label: '상대 팀 초대 링크' }
+  if (!t.match && !t.public) return { to: `/team/${t.id}`, label: '상대 만날 방법 고르기' }
   if (!t.match) return { to: `/match/${t.id}`, label: '상대 팀 찾기' }
   if (t.match.status === 'rejected') return { to: `/match/${t.id}`, label: '다른 팀 찾기' }
   if (t.match.status === 'requested') return { to: `/match/${t.id}`, label: '신청 현황 보기' }
@@ -50,7 +53,7 @@ export default function HomePage() {
         return (
           <div key={t.id} className={'card colored' + (confirmed ? ' soft' : '')} style={{ '--c': teamColor(t) } as React.CSSProperties}>
             <div className="team-head">
-              <b><span className="chip-color" />{t.name}{accepted && op ? ` × ${op.name}` : ''}</b>
+              <b><span className="chip-color" />{roomTitle(t, accepted ? op?.name : undefined)}</b>
             </div>
             <div className="small muted">{t.members.map((m) => m.name).join(', ')}</div>
             {op && accepted && <div className="aff">{affiliations(op.members, op.school).map((a) => <span key={a}>{a}</span>)}</div>}
@@ -71,7 +74,7 @@ export default function HomePage() {
         )
       })}
 
-      <Link className="btn ghost big" to="/team/new">+ 새 과팅 팀 만들기</Link>
+      <Link className="btn ghost big" to="/team/new">+ 새 과팅 방 만들기</Link>
 
       <div className="card">
         <b>지난 과팅</b>

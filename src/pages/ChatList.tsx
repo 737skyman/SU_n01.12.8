@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { affiliations, opponentById, preview, teamColor, useApp } from '../lib/store'
+import { affiliations, opponentById, preview, roomTitle, teamColor, useApp } from '../lib/store'
 
 /** 채팅 탭: 진행 중인 과팅마다 채팅방 하나씩 목록으로 */
 export default function ChatList() {
@@ -21,7 +21,7 @@ export default function ChatList() {
           <Link key={t.id} className="card list-card colored" style={{ '--c': teamColor(t) } as React.CSSProperties} to={`/chat/${t.id}`}>
             <div className="avatar color">{t.name.slice(0, 1)}</div>
             <div className="grow">
-              <b>{t.name} × {op.name}</b>
+              <b>{roomTitle(t, op.name)}</b>
               <div className="aff">{affiliations(op.members, op.school).map((a) => <span key={a}>{a}</span>)}</div>
               <div className="small muted ellipsis">{last ? (last.side === 'system' ? last.text : preview(last)) : '대화를 시작해 보세요'}</div>
             </div>

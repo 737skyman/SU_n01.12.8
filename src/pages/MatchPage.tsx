@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
-import { affiliations, approveIncoming, cancelMatch, declineIncoming, dismissRejected, opponentById, opponents, requestMatch, teamById, teamFull, teamStatus, useApp } from '../lib/store'
+import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
+import { affiliations, approveIncoming, goPublic, cancelMatch, declineIncoming, dismissRejected, opponentById, opponents, requestMatch, teamById, teamFull, teamStatus, useApp } from '../lib/store'
 
 type Filter = 'all' | 'other' | 'same'
 
@@ -12,7 +12,7 @@ export default function MatchPage() {
 
 function PickTeam() {
   const { teams = [] } = useApp()
-  const ready = teams.filter((t) => teamFull(t) && t.match?.status !== 'accepted')
+  const ready = teams.filter((t) => teamFull(t) && t.match?.status !== 'accepted' && t.kind !== 'six' && !t.guest)
   return (
     <div className="page">
       <h2>어느 팀으로 신청할까요?</h2>
@@ -23,7 +23,7 @@ function PickTeam() {
           <span className="small muted">{teamStatus(t)} ›</span>
         </Link>
       ))}
-      <Link className="btn ghost" to="/team/new">+ 새 과팅 팀 만들기</Link>
+      <Link className="btn ghost" to="/team/new">+ 새 과팅 방 만들기</Link>
     </div>
   )
 }
@@ -40,8 +40,14 @@ function FindOpponent({ teamId }: { teamId: string }) {
     if (prev.current !== 'accepted' && match?.status === 'accepted') nav(`/chat/${teamId}`)
     prev.current = match?.status
   }, [match?.status, nav, teamId])
+  // 이 화면에 들어오면 = '상대 팀 찾기'를 고른 것. 우리 팀이 다른 팀에게 공개됨
+  useEffect(() => {
+    if (team && teamFull(team)) goPublic(teamId)
+  }, [teamId, !!team && teamFull(team)])
 
   if (!team) return <PickTeam />
+  // 6명 방, 아는 팀을 초대한 방은 공개 매칭을 쓰지 않음
+  if ((team.kind === 'six' || team.guest) && !match) return <Navigate to={`/team/${team.id}`} replace />
 
   if (!teamFull(team)) {
     return (
@@ -93,7 +99,7 @@ function FindOpponent({ teamId }: { teamId: string }) {
     <div className="page">
       <div>
         <h2>상대 팀 찾기</h2>
-        <p className="small muted">'{team.name}' 팀으로 신청해요</p>
+        <p className="small muted">'{team.name}' 팀으로 신청해요 · 🌐 우리 팀도 다른 팀에게 공개돼요</p>
       </div>
       {inc && incOp && (
         <div className="card incoming" style={{ '--c': 'var(--brand)' } as React.CSSProperties}>

@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import {
-  affiliations, deleteMessage, mentionsIn, opponentById, preview, react, reportAndBlock, reportPhoto, roomMembers, TEAM_SIZE,
+  affiliations, deleteMessage, roomTitle, mentionsIn, opponentById, preview, react, reportAndBlock, reportPhoto, roomMembers, TEAM_SIZE,
   sendMessage, teamById, teamColor, unhidePhoto, useApp,
 } from '../lib/store'
 import { resizeImage } from '../lib/image'
@@ -141,7 +141,7 @@ function Room({ teamId }: { teamId: string }) {
       <div className="chat-head">
         <Link to="/chat" className="back" aria-label="채팅 목록">‹</Link>
         <div className="grow">
-          <b><span className="chip-color" />{team.name} × {op.name}</b>
+          <b><span className="chip-color" />{roomTitle(team, op.name)}</b>
           <div className="aff">{affiliations(op.members, op.school).map((a) => <span key={a}>{a}</span>)}</div>
         </div>
         <button className="icon-btn" aria-label="대화 검색" onClick={() => { setSearchOpen(!searchOpen); setQ(''); setHit(0) }}>🔍</button>
@@ -159,6 +159,9 @@ function Room({ teamId }: { teamId: string }) {
       )}
       {team.members.length < TEAM_SIZE && (
         <Link to={`/team/${team.id}`} className="pin vacancy">👤 우리 팀 빈자리 {TEAM_SIZE - team.members.length} · 새 팀원 초대하기 ›</Link>
+      )}
+      {op.invited && op.members.length < TEAM_SIZE && (
+        <Link to={`/team/${team.id}`} className="pin vacancy">🔗 '{op.name}' 아직 {TEAM_SIZE - op.members.length}명 안 들어왔어요 · 초대 링크 보기 ›</Link>
       )}
       <PlanVote teamId={teamId} />
       {menu && (

@@ -7,8 +7,8 @@
  * 서버 호출로 바꾸면 화면 코드는 그대로 쓸 수 있게 나눠 두었습니다.
  */
 import { useSyncExternalStore } from 'react'
-import { DEMO_FRIENDS, DEMO_OPPONENTS, DEMO_REPLIES } from './data'
-import type { AppState, CalEvent, ChatMessage, Match, Member, PendingVerify, Team, User } from './types'
+import { DEMO_FRIENDS, DEMO_GUESTS, DEMO_OPPONENTS, DEMO_REPLIES } from './data'
+import type { AppState, CalEvent, ChatMessage, Match, Member, OpponentTeam, PendingVerify, Team, User } from './types'
 
 const KEY = 'gwating-demo-v1'
 const TEAM_SIZE = 3
@@ -140,10 +140,22 @@ function updateTeam(id: string, fn: (t: Team) => Team | undefined) {
 }
 
 /** 새 과팅을 위한 팀 만들기. 만든 팀 id를 돌려줌 */
-export function createTeam(name: string, intro: string) {
+export const genderLabel = (g: 'M' | 'F') => (g === 'M' ? '남자' : '여자')
+const otherGender = (g: 'M' | 'F') => (g === 'M' ? 'F' : 'M')
+
+/** 방 제목: 6명 방은 방 이름 하나, 3명 방은 '우리 팀 × 상대 팀' */
+export function roomTitle(t: Team, opName?: string) {
+  return t.kind === 'six' || !opName ? t.name : `${t.name} × ${opName}`
+}
+
+export function createTeam(name: string, intro: string, kind: 'three' | 'six' = 'three') {
   const u = state.user!
+  const id = uid()
   const team: Team = {
-    id: uid(),
+    kind,
+    // 6명 방은 남자/여자로 두 팀을 나눔. 상대 쪽은 나와 다른 성별
+    ...(kind === 'six' && { guest: newGuest(id, genderLabel(otherGender(u.gender)) + ' 팀') }),
+    id,
     name,
     intro,
     code: inviteCode(),
@@ -157,22 +169,45 @@ export function createTeam(name: string, intro: string) {
   return team.id
 }
 
+function newGuest(teamId: string, name: string, members: Member[] = []): OpponentTeam {
+  return {
+    id: 'guest-' + teamId,
+    name: name || '상대 팀',
+    school: state.user!.school,
+    dept: '',
+    gender: state.user!.gender === 'M' ? 'F' : 'M',
+    avgAge: 22,
+    intro: '',
+    tags: [],
+    members,
+    invited: true,
+  }
+}
+
 /** 초대 링크로 들어왔을 때: 그 팀을 내 팀 목록에 추가 (시연 모드에서는 이 기기 안에서만 반영) */
-export function joinTeam(code: string, teamName: string, leaderName: string) {
+export function joinTeam(code: string, teamName: string, leaderName: string, opts: { six?: { myGender: 'M' | 'F'; hostGender: 'M' | 'F' } } = {}) {
   const exist = teams().find((t) => t.code === code)
   if (exist) return exist.id
   const u = state.user!
   const leader: Member = { id: 'leader-' + code, name: leaderName, dept: u.dept, admissionYear: u.admissionYear }
+  const id = uid()
+  const six = opts.six
+  // 6명 방: 방을 만든 사람과 같은 성별을 고르면 그쪽 팀으로, 다르면 상대 쪽 팀으로 (내 화면에선 내 쪽이 '우리 팀')
+  const otherSide = !!six && six.myGender !== six.hostGender
   const team: Team = {
-    id: uid(),
+    id,
     name: teamName,
     intro: '',
     code,
     school: u.school,
-    gender: u.gender,
-    leaderName,
-    members: [leader, me()],
+    gender: six ? six.myGender : u.gender,
+    leaderName: otherSide ? u.name : leaderName,
+    members: otherSide ? [me()] : [leader, me()],
     color: nextColor(),
+    ...(six && {
+      kind: 'six' as const,
+      guest: newGuest(id, genderLabel(otherGender(six.myGender)) + ' 팀', otherSide ? [leader] : []),
+    }),
   }
   set({ ...state, teams: [...teams(), team] })
   return team.id
@@ -191,7 +226,98 @@ export function addDemoFriend(teamId: string) {
       : t.match
     return { ...t, members: [...t.members, friend], match }
   })
-  if (teamFull(teamById(teamId)) && !teamById(teamId)!.match) demoIncoming(teamId)
+  afterJoin(teamId)
+}
+
+/** 6명 방이 다 차면 채팅방 열기 / 3명 방은 공개했을 때만 시연용 받은 신청 */
+function afterJoin(teamId: string) {
+  const t = teamById(teamId)!
+  if (t.kind === 'six') return openSixRoom(teamId)
+  if (teamFull(t) && !t.match && t.public) demoIncoming(teamId)
+}
+
+// ───────────── 링크로 아는 상대 팀 초대 (공개 목록에 안 올라감) ─────────────
+
+/** 6명 방: 우리 팀 3명 + 상대 팀 3명이 다 들어오면 그대로 단체 채팅방이 열림 */
+function openSixRoom(teamId: string) {
+  const t = teamById(teamId)!
+  if (t.match || !teamFull(t) || (t.guest?.members.length ?? 0) < TEAM_SIZE) return
+  updateTeam(teamId, (x) => ({
+    ...x,
+    match: { opponentId: x.guest!.id, status: 'accepted', messages: [sys(`6명이 모두 모였어요! '${x.name}' 단체 채팅방이 열렸어요.`)] },
+  }))
+}
+
+/** 3명 방: 우리 팀이 다 모인 뒤 아는 상대 팀에게 보낼 초대 링크 만들기 */
+export function startGuestInvite(teamId: string, guestName: string) {
+  updateTeam(teamId, (t) => ({ ...t, public: false, guestCode: t.guestCode ?? inviteCode(), guest: newGuest(t.id, guestName) }))
+}
+
+export function cancelGuestInvite(teamId: string) {
+  updateTeam(teamId, (t) => (t.match ? t : { ...t, guestCode: undefined, guest: undefined }))
+}
+
+/** 3명 방: '상대 팀 찾기'를 고르면 다른 팀에게 공개됨 */
+export function goPublic(teamId: string) {
+  const t = teamById(teamId)
+  if (!t || t.public || t.kind === 'six' || t.guest) return
+  updateTeam(teamId, (x) => ({ ...x, public: true }))
+  if (teamFull(t) && !t.match) demoIncoming(teamId)
+}
+
+export const guestFull = (t: Team) => (t.guest?.members.length ?? 0) >= TEAM_SIZE
+
+/** 시연용: 상대 팀 사람이 초대 링크로 들어온 것처럼. 방장과 상관없이 각자 '참여하기'만 누르면 들어옴 */
+export function addDemoGuest(teamId: string) {
+  const t = teamById(teamId)!
+  if (!t.guest || guestFull(t)) return
+  const used = new Set(t.guest.members.map((m) => m.name))
+  const g = DEMO_GUESTS.find((x) => !used.has(x.name))!
+  const member: Member = { id: uid(), name: g.name, dept: g.dept, admissionYear: state.user!.admissionYear }
+  updateTeam(teamId, (x) => {
+    const guest = { ...x.guest!, members: [...x.guest!.members, member] }
+    const n = guest.members.length
+    let match = x.match
+    if (x.kind !== 'six') {
+      // 3명 방: 첫 사람이 들어오면 바로 채팅방이 열리고, 나머지는 같은 링크로 들어옴. 3명이 차면 링크 닫힘
+      const note = n === 1
+        ? sys(`'${guest.name}' ${g.name}님이 초대 링크로 들어와 단체 채팅방이 열렸어요. 나머지 분들도 같은 링크로 들어오면 돼요.`)
+        : sys(`'${guest.name}' ${g.name}님이 들어왔어요.` + (n >= TEAM_SIZE ? ' 6명이 모두 모여 초대 링크는 닫혔어요.' : ''))
+      match = match ? { ...match, messages: [...match.messages, note] } : { opponentId: guest.id, status: 'accepted', messages: [note] }
+    }
+    return { ...x, guest, match }
+  })
+  afterJoin(teamId)
+}
+
+/** 3명 방에서 상대 팀 초대 링크를 받은 사람이 '참여하기'를 눌렀을 때 (시연: 이 기기에서 상대 팀 입장으로) */
+export function joinAsGuest(code: string, hostName: string, leaderName: string, myTeamName: string) {
+  const exist = teams().find((t) => t.code === 'g-' + code)
+  if (exist) return exist.id
+  const u = state.user!
+  const id = uid()
+  const host: Member[] = [leaderName, ...DEMO_FRIENDS.slice(0, 2)].map((n, i) => ({ id: 'host-' + i, name: n, dept: u.dept, admissionYear: u.admissionYear }))
+  const team: Team = {
+    id,
+    name: myTeamName || '우리 팀',
+    intro: '',
+    code: 'g-' + code,
+    school: u.school,
+    gender: u.gender,
+    leaderName: u.name,
+    members: [me()],
+    color: nextColor(),
+    guest: newGuest(id, hostName, host),
+  }
+  team.match = { opponentId: team.guest!.id, status: 'accepted', messages: [sys(`'${hostName}' 팀의 초대로 단체 채팅방에 들어왔어요. 우리 팀 친구들도 같은 링크로 들어오면 돼요.`)] }
+  set({ ...state, teams: [...teams(), team] })
+  return id
+}
+
+export function guestInviteLink(t: Team) {
+  const base = window.location.href.split('#')[0]
+  const q = new URLSearchParams({ k: 'op', t: t.name, l: t.leaderName, g: t.guest?.name ?? '' })
+  return `${base}#/join/${t.guestCode}?${q.toString()}`
 }
 
 /** 팀장(팀을 만든 사람)이 팀원을 내보냄 = 교체 준비. 빈자리는 같은 초대 링크로 다시 채움 */
@@ -227,16 +353,19 @@ export { TEAM_SIZE }
 
 export function inviteLink(t: Team) {
   const base = window.location.href.split('#')[0]
-  const q = new URLSearchParams({ t: t.name, l: t.leaderName })
+  const q = new URLSearchParams({ t: t.name, l: t.leaderName, ...(t.kind === 'six' && { k: 'six', s: t.gender }) })
   return `${base}#/join/${t.code}?${q.toString()}`
 }
 
 /** 팀 상태를 한 줄로 */
 export function teamStatus(t: Team): string {
+  if (t.kind === 'six' && !t.match) return `6명 방 모으는 중 ${t.members.length + (t.guest?.members.length ?? 0)}/6`
   if (!teamFull(t) && t.match?.status === 'accepted') return `팀원 교체 중 ${t.members.length}/${TEAM_SIZE}`
   if (!teamFull(t)) return `팀원 모으는 중 ${t.members.length}/${TEAM_SIZE}`
   if (t.incoming && !t.match) return '📩 받은 신청이 있어요'
-  if (!t.match) return '상대 팀 찾기 전'
+  if (t.guest && !t.match) return '상대 팀 초대 링크 보냄 · 들어오길 기다리는 중'
+  if (!t.match && !t.public) return '상대를 만날 방법 고르기 전'
+  if (!t.match) return '상대 팀 찾는 중 (우리 팀 공개됨)'
   if (t.match.status === 'requested') return '상대 팀 답 기다리는 중'
   if (t.match.status === 'rejected') return '신청이 거절됐어요'
   if (t.match.plan?.confirmedAt) return `약속 확정 ${fmtDate(t.match.plan.confirmedAt)}`
@@ -256,7 +385,7 @@ export function opponents(forTeam?: Team) {
 }
 
 export function opponentById(id?: string) {
-  return DEMO_OPPONENTS.find((o) => o.id === id)
+  return DEMO_OPPONENTS.find((o) => o.id === id) ?? teams().find((t) => t.guest?.id === id)?.guest
 }
 
 function sys(text: string): ChatMessage {

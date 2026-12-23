@@ -83,6 +83,16 @@ export const DEMO_OPPONENTS: OpponentTeam[] = [
 /** 시연용: 팀원 초대 대신 눌러서 합류시키는 가짜 친구 */
 export const DEMO_FRIENDS = ['민지', '태현', '수빈', '건우', '나연', '재윤']
 
+/** 시연용: 링크로 초대받아 들어오는 상대 팀 사람들 */
+export const DEMO_GUESTS = [
+  { name: '수아', dept: '국어국문학과' },
+  { name: '도윤', dept: '국어국문학과' },
+  { name: '예린', dept: '심리학과' },
+  { name: '지호', dept: '국어국문학과' },
+  { name: '유나', dept: '사회학과' },
+  { name: '시우', dept: '심리학과' },
+]
+
 /** 시연용: 상대 팀이 채팅에 보내는 자동 답장 */
 export const DEMO_REPLIES = [
   '안녕하세요! 반가워요 😊',
