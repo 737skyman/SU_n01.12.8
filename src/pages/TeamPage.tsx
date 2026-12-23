@@ -76,6 +76,7 @@ export default function TeamPage() {
       {!full && team.match?.status === 'accepted' && (
         <div className="card soft small">
           매칭된 상태라 채팅방은 그대로 열려 있어요. 새 팀원이 들어오면 채팅방에 알림이 가고, 지난 대화도 볼 수 있어요.
+          <Link to={`/chat/${team.id}`}>단체 채팅방으로 ›</Link>
         </div>
       )}
       {!full ? (
