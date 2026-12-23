@@ -4,26 +4,10 @@ import Avatar from '../components/Avatar'
 import SearchSelect from '../components/SearchSelect'
 import { DEPARTMENTS } from '../lib/schools'
 import { updateProfile, useApp } from '../lib/store'
+import { resizeImage } from '../lib/image'
 
 const DEPT_OPTS = DEPARTMENTS.map((d) => ({ value: d }))
 const thisYear = new Date().getFullYear()
-
-/** 사진을 정사각형 256px로 줄여서 저장 (용량을 작게) */
-function resizeImage(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const img = new Image()
-    img.onload = () => {
-      const s = Math.min(img.width, img.height)
-      const c = document.createElement('canvas')
-      c.width = c.height = 256
-      c.getContext('2d')!.drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, 256, 256)
-      URL.revokeObjectURL(img.src)
-      resolve(c.toDataURL('image/jpeg', 0.85))
-    }
-    img.onerror = reject
-    img.src = URL.createObjectURL(file)
-  })
-}
 
 export default function ProfilePage() {
   const { user } = useApp()
@@ -41,7 +25,7 @@ export default function ProfilePage() {
   async function pickPhoto(e: React.ChangeEvent<HTMLInputElement>) {
     const f = e.target.files?.[0]
     if (!f) return
-    try { setPhoto(await resizeImage(f)) } catch { setError('사진을 불러오지 못했어요. 다른 사진으로 해 주세요.') }
+    try { setPhoto(await resizeImage(f, 256, true)) } catch { setError('사진을 불러오지 못했어요. 다른 사진으로 해 주세요.') }
   }
 
   function save(e: React.FormEvent) {

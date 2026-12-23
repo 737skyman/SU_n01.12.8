@@ -65,6 +65,11 @@ export interface ChatMessage {
   text: string
   at: number
   readBy?: string[] // 읽은 사람 이름 (보낸 사람 포함)
+  reactions?: Record<string, string[]> // 공감: 이모지 → 누른 사람 이름
+  replyTo?: { id: string; author: string; text: string } // 답장한 원래 메시지 (미리보기용 복사본)
+  photo?: string // 사진 메시지 (작게 줄인 이미지 데이터)
+  deleted?: boolean // 보낸 사람이 모두에게서 삭제함
+  hidden?: boolean // 내가 신고해서 가린 사진
 }
 
 export interface Plan {

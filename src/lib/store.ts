@@ -116,7 +116,7 @@ function me(): Member {
 export const teams = () => state.teams ?? []
 
 /** 과팅(팀)마다 다른 색. 채팅방·카드를 한눈에 구분하려고 씀 */
-export const TEAM_COLORS = ['#5b5bf0', '#e8590c', '#0ca678', '#d6336c', '#1c7ed6', '#f08c00', '#7048e8', '#2b8a3e']
+export const TEAM_COLORS = ['#f0644f', '#e8930c', '#3f9b6e', '#d64f86', '#2e8fa3', '#8e5bc9', '#b7791f', '#5c7cfa']
 export function teamColor(t: Team) {
   if (t.color) return t.color
   let h = 0
@@ -436,29 +436,111 @@ function markRead(teamId: string, msgId: string, names: string[]) {
   }))
 }
 
-export function sendMessage(teamId: string, text: string) {
+/** 답장·공감 미리보기에 쓸 짧은 글 */
+export function preview(m: ChatMessage): string {
+  if (m.deleted) return '삭제된 메시지'
+  if (m.photo) return '사진'
+  return m.text.length > 40 ? m.text.slice(0, 40) + '…' : m.text
+}
+
+/** 글 속 @이름 중 이 방에 있는 사람 이름 */
+export function mentionsIn(text: string, names: string[]): string[] {
+  return names.filter((n) => text.includes('@' + n))
+}
+
+// 시연용 상대 팀 사진 (실제 사진 대신 그림)
+const DEMO_PHOTO =
+  'data:image/svg+xml;utf8,' +
+  encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="480" height="360" viewBox="0 0 480 360"><rect width="480" height="360" rx="0" fill="#f6dccb"/><rect x="40" y="200" width="400" height="120" rx="24" fill="#c98b62"/><circle cx="150" cy="170" r="56" fill="#fff8f0"/><circle cx="150" cy="170" r="40" fill="#8a5a3c"/><rect x="250" y="110" width="110" height="110" rx="18" fill="#fff8f0"/><text x="240" y="70" font-family="sans-serif" font-size="30" text-anchor="middle" fill="#7a4a30">여기 카페 어때요? ☕</text></svg>`,
+  )
+
+type SendOpts = { replyTo?: ChatMessage; photo?: string }
+
+export function sendMessage(teamId: string, text: string, opts: SendOpts = {}) {
   const meName = state.user!.name
-  const mine: ChatMessage = { id: uid(), author: meName, side: 'me', text, at: Date.now(), readBy: [meName] }
+  const mine: ChatMessage = {
+    id: uid(),
+    author: meName,
+    side: 'me',
+    text,
+    at: Date.now(),
+    readBy: [meName],
+    ...(opts.photo && { photo: opts.photo }),
+    ...(opts.replyTo && { replyTo: { id: opts.replyTo.id, author: opts.replyTo.author, text: preview(opts.replyTo) } }),
+  }
   updateMatch(teamId, (m) => ({ ...m, messages: [...m.messages, mine] }))
   // 시연 모드: 다른 사람들이 차례로 읽음 (한 명은 안 읽은 채로 남겨 "안 읽음"도 보이게)
   const others = roomMembers(teamId).filter((n) => n !== meName)
   setTimeout(() => markRead(teamId, mine.id, others.slice(0, 2)), 500)
   setTimeout(() => markRead(teamId, mine.id, others.slice(0, 4)), 1500)
-  // 시연 모드: 상대 팀원이 자동으로 답장
+  // 시연 모드: 상대 팀원이 자동으로 답장. 내가 부른(@) 사람이나 답장한 상대가 있으면 그 사람이 답함
   const op = opponentById(teamById(teamId)!.match!.opponentId)!
+  const opNames = op.members.map((x) => x.name)
+  const called =
+    mentionsIn(text, opNames)[0] ?? (opts.replyTo && opNames.includes(opts.replyTo.author) ? opts.replyTo.author : undefined)
+  const author = called ?? opNames[replyIdx % opNames.length]
+  const idx = replyIdx++
   setTimeout(() => {
-    const author = op.members[replyIdx % op.members.length].name
+    const photo = idx % 4 === 2 && !called // 가끔 사진도 보냄 (신고·가리기 시험용)
     const reply: ChatMessage = {
       id: uid(),
       author,
       side: 'them',
-      text: DEMO_REPLIES[replyIdx % DEMO_REPLIES.length],
+      text: called ? `@${meName} 네 좋아요! 저도 그렇게 생각했어요 😊` : photo ? '' : DEMO_REPLIES[idx % DEMO_REPLIES.length],
       at: Date.now(),
       readBy: [author, meName, ...others.filter((n) => n !== author).slice(0, 2)],
+      ...(photo && { photo: DEMO_PHOTO }),
+      ...(called && { replyTo: { id: mine.id, author: meName, text: preview(mine) } }),
     }
-    replyIdx++
     updateMatch(teamId, (m) => ({ ...m, messages: [...m.messages, reply] }))
   }, 1200)
+  // 시연 모드: 상대가 내 메시지에 공감 누름
+  setTimeout(() => react(teamId, mine.id, idx % 2 ? '👍' : '❤️', author, true), 2000)
+}
+
+/** 공감 누르기/취소 (같은 이모지를 다시 누르면 취소) */
+export function react(teamId: string, msgId: string, emoji: string, who = state.user!.name, onlyAdd = false) {
+  updateMatch(teamId, (m) => ({
+    ...m,
+    messages: m.messages.map((x) => {
+      if (x.id !== msgId || x.deleted) return x
+      const r = { ...(x.reactions ?? {}) }
+      const list = r[emoji] ?? []
+      if (list.includes(who)) {
+        if (onlyAdd) return x
+        r[emoji] = list.filter((n) => n !== who)
+        if (!r[emoji].length) delete r[emoji]
+      } else r[emoji] = [...list, who]
+      return { ...x, reactions: r }
+    }),
+  }))
+}
+
+/** 내 메시지를 모두에게서 삭제 (자리에는 "삭제된 메시지"가 남음) */
+export function deleteMessage(teamId: string, msgId: string) {
+  updateMatch(teamId, (m) => ({
+    ...m,
+    messages: m.messages.map((x) => {
+      if (x.id === msgId && x.side === 'me') return { ...x, deleted: true, text: '', photo: undefined, reactions: undefined, replyTo: undefined }
+      // 이 메시지에 답장한 글의 인용도 "삭제된 메시지"로
+      if (x.replyTo?.id === msgId) return { ...x, replyTo: { ...x.replyTo, text: '삭제된 메시지' } }
+      return x
+    }),
+  }))
+}
+
+/** 부적절한 사진 신고: 내 화면에서 바로 가리고 신고 기록을 남김 */
+export function reportPhoto(teamId: string, msgId: string) {
+  const t = teamById(teamId)!
+  const opponentId = t.match!.opponentId
+  set({ ...state, reports: [...state.reports, { opponentId, reason: '부적절한 사진 (메시지 ' + msgId + ')', at: Date.now() }] })
+  updateMatch(teamId, (m) => ({ ...m, messages: m.messages.map((x) => (x.id === msgId ? { ...x, hidden: true } : x)) }))
+}
+
+/** 가린 사진을 내가 원할 때만 다시 보기 */
+export function unhidePhoto(teamId: string, msgId: string) {
+  updateMatch(teamId, (m) => ({ ...m, messages: m.messages.map((x) => (x.id === msgId ? { ...x, hidden: false } : x)) }))
 }
 
 // ───────────── 개인 캘린더 (직접 적는 일정, 다른 앱과 연동 없음) ─────────────
