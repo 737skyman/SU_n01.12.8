@@ -2,8 +2,8 @@ export type Gender = 'M' | 'F'
 
 export interface User {
   id: string
-  realName: string // 실명 (인증용, 상대에게는 안 보임)
-  name: string // 닉네임
+  realName: string // 실명 (name과 같음, 예전 데이터 호환용)
+  name: string // 실명. 매칭 전 온라인에서는 maskName으로 가려서 보여 줌
   school: string
   dept: string
   admissionYear: number // 학번(입학년도)

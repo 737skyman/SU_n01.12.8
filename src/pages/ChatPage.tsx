@@ -71,6 +71,9 @@ function Room({ teamId }: { teamId: string }) {
   const [reportFor, setReportFor] = useState<string>() // 신고 사유 적는 메시지 id
   const [msgReason, setMsgReason] = useState('')
   const fileInput = useRef<HTMLInputElement>(null)
+  const [whoOpen, setWhoOpen] = useState<string>() // '메시지id|이모지': 공감 누른 사람 보기
+  const pressTimer = useRef<number>(undefined)
+  const longPressed = useRef(false)
   const end = useRef<HTMLDivElement>(null)
   const input = useRef<HTMLInputElement>(null)
 
@@ -172,7 +175,7 @@ function Room({ teamId }: { teamId: string }) {
       )}
       <PlanVote teamId={teamId} />
       {isPast(team) && (
-        <div className="pin past">지난 과팅/학팅이에요. 대화는 계속할 수 있고, 기록은 {deleteDate(team)}에 자동으로 지워져요.</div>
+        <div className="pin past">지난 과팅·학팅이에요. 대화는 계속할 수 있고, 기록은 {deleteDate(team)}에 자동으로 지워져요.</div>
       )}
       {menu && (
         <div className="card menu">
@@ -258,10 +261,37 @@ function Room({ teamId }: { teamId: string }) {
               {reactions.length > 0 && !m.deleted && (
                 <div className="reactions">
                   {reactions.map(([e, who]) => (
-                    <button key={e} className={who.includes(meName) ? 'on' : ''} title={who.join(', ')} onClick={() => react(teamId, m.id, e)}>
+                    <button
+                      key={e}
+                      className={who.includes(meName) ? 'on' : ''}
+                      // 길게 누르면(컴퓨터는 마우스를 올리면) 누가 눌렀는지 보기. 짧게 누르면 내 공감 켜기/끄기
+                      onPointerDown={(ev) => {
+                        if (ev.pointerType === 'mouse') return
+                        longPressed.current = false
+                        pressTimer.current = window.setTimeout(() => { longPressed.current = true; setWhoOpen(`${m.id}|${e}`) }, 450)
+                      }}
+                      onPointerUp={() => clearTimeout(pressTimer.current)}
+                      onPointerCancel={() => clearTimeout(pressTimer.current)}
+                      onPointerEnter={(ev) => { if (ev.pointerType === 'mouse') setWhoOpen(`${m.id}|${e}`) }}
+                      onPointerLeave={(ev) => { clearTimeout(pressTimer.current); if (ev.pointerType === 'mouse') setWhoOpen(undefined) }}
+                      onContextMenu={(ev) => ev.preventDefault()}
+                      onClick={() => {
+                        if (longPressed.current) { longPressed.current = false; return }
+                        react(teamId, m.id, e)
+                      }}
+                    >
                       {e} {who.length}
                     </button>
                   ))}
+                  {(() => {
+                    const [id, e] = whoOpen?.split('|') ?? []
+                    const who = id === m.id ? m.reactions?.[e] : undefined
+                    return who && (
+                      <div className="who-reacted" onClick={() => setWhoOpen(undefined)}>
+                        <b>{e} {who.length}명</b> {who.map((n) => (n === meName ? `${n}(나)` : n)).join(', ')}
+                      </div>
+                    )
+                  })()}
                 </div>
               )}
               {act === m.id && (

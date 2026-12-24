@@ -25,7 +25,7 @@ function PickTeam() {
           <span className="small muted">{teamStatus(t)} ›</span>
         </Link>
       ))}
-      <Link className="btn ghost" to="/team/new">+ 새 과팅/학팅 방 만들기</Link>
+      <Link className="btn ghost" to="/team/new">+ 새 과팅·학팅 방 만들기</Link>
     </div>
   )
 }
@@ -80,7 +80,7 @@ function FindOpponent({ teamId }: { teamId: string }) {
           </>
         ) : (
           <>
-            <h2>'{op.name}' 팀과 과팅/학팅 중이에요</h2>
+            <h2>'{op.name}' 팀과 과팅·학팅 중이에요</h2>
             <div className="aff center-row">{affiliations(op.members, op.school).map((a) => <span key={a}>{a}</span>)}</div>
             <Link className="btn primary big" to={`/chat/${team.id}`}>단체 채팅방으로</Link>
           </>
@@ -116,7 +116,7 @@ function FindOpponent({ teamId }: { teamId: string }) {
             ))}
           </div>
           {showProfile === incOp.id ? (
-            <MemberList members={incOp.members} school={incOp.school} gender={incOp.gender} label={`평균 ${incOp.avgAge}세 · 누르면 프로필`} />
+            <MemberList masked members={incOp.members} school={incOp.school} gender={incOp.gender} label={`평균 ${incOp.avgAge}세 · 누르면 프로필`} />
           ) : (
             <button className="link" onClick={() => setShowProfile(incOp.id)}>팀 프로필 보기</button>
           )}
@@ -168,7 +168,7 @@ function FindOpponent({ teamId }: { teamId: string }) {
           <p>{o.intro}</p>
           <div className="tags">{o.tags.map((t) => <span key={t}>#{t}</span>)}</div>
           {showProfile === o.id ? (
-            <MemberList members={o.members} school={o.school} gender={o.gender} label="팀원 · 누르면 프로필" />
+            <MemberList masked members={o.members} school={o.school} gender={o.gender} label="팀원 · 누르면 프로필" />
           ) : (
             <button className="link left" onClick={() => setShowProfile(o.id)}>팀 프로필 보기</button>
           )}
@@ -182,7 +182,7 @@ function FindOpponent({ teamId }: { teamId: string }) {
               </div>
             </div>
           ) : (
-            <button className="btn primary" onClick={() => setSure(o.id)}>과팅/학팅 신청</button>
+            <button className="btn primary" onClick={() => setSure(o.id)}>과팅·학팅 신청</button>
           )}
         </div>
       ))}

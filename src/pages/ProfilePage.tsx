@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import Avatar from '../components/Avatar'
 import SearchSelect from '../components/SearchSelect'
 import { DEPARTMENTS } from '../lib/schools'
-import { resetAll, setPhotoConsent, updateProfile, useApp } from '../lib/store'
+import { maskName, resetAll, setPhotoConsent, updateProfile, useApp } from '../lib/store'
 import { Link } from 'react-router-dom'
 import { CONTACT, HIDDEN_INFO, VISIBLE_INFO } from '../components/PolicyText'
 import { resizeImage } from '../lib/image'
@@ -15,8 +15,6 @@ export default function ProfilePage() {
   const { user } = useApp()
   const u = user!
   const nav = useNavigate()
-  const [name, setName] = useState(u.name)
-  const [realName, setRealName] = useState(u.realName ?? '')
   const [dept, setDept] = useState(u.dept)
   const [admissionYear, setAdmissionYear] = useState(u.admissionYear)
   const [bio, setBio] = useState(u.bio ?? '')
@@ -34,9 +32,8 @@ export default function ProfilePage() {
 
   function save(e: React.FormEvent) {
     e.preventDefault()
-    if (!name.trim() || !dept.trim()) return setError('닉네임과 학과는 비울 수 없어요.')
-    if (realName.trim() && !/^[가-힣a-zA-Z\s]{2,20}$/.test(realName.trim())) return setError('이름은 한글이나 영문으로 2~20자 적어 주세요.')
-    updateProfile({ name: name.trim(), realName: realName.trim(), dept: dept.trim(), admissionYear, bio: bio.trim(), photo })
+    if (!dept.trim()) return setError('학과는 비울 수 없어요.')
+    updateProfile({ dept: dept.trim(), admissionYear, bio: bio.trim(), photo })
     setError('')
     setSaved(true)
     setTimeout(() => nav('/home'), 800)
@@ -46,7 +43,7 @@ export default function ProfilePage() {
     <form className="page" onSubmit={save}>
       <h2>내 프로필</h2>
       <div className="profile-photo">
-        <Avatar name={name || u.name} photo={photo} size={96} />
+        <Avatar name={u.name} photo={photo} size={96} />
         {photoOk ? (
           <>
             <div className="row">
@@ -67,11 +64,6 @@ export default function ProfilePage() {
         )}
       </div>
 
-      <div className="row">
-        <label>이름 (실명)<input value={realName} onChange={(e) => setRealName(e.target.value)} maxLength={20} /></label>
-        <label>닉네임<input value={name} onChange={(e) => setName(e.target.value)} maxLength={10} /></label>
-      </div>
-      <p className="hint">실명은 본인 확인과 안전 관리(신고 처리)에만 쓰이고 상대에게 보이지 않아요.</p>
       <label>학과
         <SearchSelect value={dept} onChange={setDept} defaults={DEPT_OPTS.slice(0, 8)} all={DEPT_OPTS} placeholder="학과 검색" allowFree />
       </label>
@@ -84,6 +76,7 @@ export default function ProfilePage() {
 
       <div className="card soft locked">
         <b>인증된 정보</b>
+        <div className="small"><b>{u.name}</b> <span className="muted">(매칭 전 온라인에서는 {maskName(u.name)})</span></div>
         <div className="small">{u.school} · {u.email}</div>
         <div className="small muted">{u.birthYear}년생 · {u.gender === 'M' ? '남' : '여'} · 학교 인증과 묶여 있어 바꾸려면 다시 인증해야 해요.</div>
       </div>

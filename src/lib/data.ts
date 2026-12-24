@@ -12,9 +12,9 @@ export const DEMO_OPPONENTS: OpponentTeam[] = [
     intro: '맛집 탐방 좋아하는 23학번 동기들이에요. 편하게 밥 먹고 수다 떨어요!',
     tags: ['맛집', '보드게임', 'E 성향'],
     members: [
-      { id: 'o11', name: '지민', dept: '경영학과', admissionYear: 2023 },
-      { id: 'o12', name: '서연', dept: '경영학과', admissionYear: 2023 },
-      { id: 'o13', name: '하은', school: '이화여자대학교', dept: '경제학과', admissionYear: 2023 },
+      { id: 'o11', name: '김지민', dept: '경영학과', admissionYear: 2023 },
+      { id: 'o12', name: '이서연', dept: '경영학과', admissionYear: 2023 },
+      { id: 'o13', name: '박하은', school: '이화여자대학교', dept: '경제학과', admissionYear: 2023 },
     ],
   },
   {
@@ -27,9 +27,9 @@ export const DEMO_OPPONENTS: OpponentTeam[] = [
     intro: '과제 끝나고 시험 끝난 기념으로! 방탈출 같이 가실 팀 구해요.',
     tags: ['방탈출', '게임', '조용한 편'],
     members: [
-      { id: 'o21', name: '도윤', dept: '컴퓨터소프트웨어학부', admissionYear: 2022 },
-      { id: 'o22', name: '시우', school: '건국대학교', dept: '전자공학과', admissionYear: 2022 },
-      { id: 'o23', name: '준호', school: '서울시립대학교', dept: '경영학과', admissionYear: 2023 },
+      { id: 'o21', name: '최도윤', dept: '컴퓨터소프트웨어학부', admissionYear: 2022 },
+      { id: 'o22', name: '정시우', school: '건국대학교', dept: '전자공학과', admissionYear: 2022 },
+      { id: 'o23', name: '강준호', school: '서울시립대학교', dept: '경영학과', admissionYear: 2023 },
     ],
   },
   {
@@ -42,9 +42,9 @@ export const DEMO_OPPONENTS: OpponentTeam[] = [
     intro: '전시회·카페 투어 좋아해요. 분위기 좋은 곳에서 가볍게 만나요 :)',
     tags: ['카페', '전시', '사진'],
     members: [
-      { id: 'o31', name: '유나', dept: '시각디자인학과', admissionYear: 2024 },
-      { id: 'o32', name: '채원', dept: '시각디자인학과', admissionYear: 2024 },
-      { id: 'o33', name: '수아', dept: '시각디자인학과', admissionYear: 2024 },
+      { id: 'o31', name: '조유나', dept: '시각디자인학과', admissionYear: 2024 },
+      { id: 'o32', name: '윤채원', dept: '시각디자인학과', admissionYear: 2024 },
+      { id: 'o33', name: '장수아', dept: '시각디자인학과', admissionYear: 2024 },
     ],
   },
   {
@@ -58,9 +58,9 @@ export const DEMO_OPPONENTS: OpponentTeam[] = [
     tags: ['볼링', '운동', '활발'],
     demoDecline: true, // 시연: 이 팀은 신청을 거절해서 거절 흐름을 볼 수 있음
     members: [
-      { id: 'o41', name: '민준', dept: '체육교육과', admissionYear: 2023 },
-      { id: 'o42', name: '현우', dept: '체육교육과', admissionYear: 2023 },
-      { id: 'o43', name: '지호', dept: '체육교육과', admissionYear: 2024 },
+      { id: 'o41', name: '임민준', dept: '체육교육과', admissionYear: 2023 },
+      { id: 'o42', name: '한현우', dept: '체육교육과', admissionYear: 2023 },
+      { id: 'o43', name: '오지호', dept: '체육교육과', admissionYear: 2024 },
     ],
   },
   {
@@ -73,24 +73,24 @@ export const DEMO_OPPONENTS: OpponentTeam[] = [
     intro: '책 얘기, 여행 얘기 좋아하는 팀이에요. 저녁에 이자카야 어떠세요?',
     tags: ['여행', '책', '술 조금'],
     members: [
-      { id: 'o51', name: '예린', dept: '영어영문학과', admissionYear: 2022 },
-      { id: 'o52', name: '다인', dept: '영어영문학과', admissionYear: 2022 },
-      { id: 'o53', name: '소율', dept: '영어영문학과', admissionYear: 2023 },
+      { id: 'o51', name: '서예린', dept: '영어영문학과', admissionYear: 2022 },
+      { id: 'o52', name: '신다인', dept: '영어영문학과', admissionYear: 2022 },
+      { id: 'o53', name: '권소율', dept: '영어영문학과', admissionYear: 2023 },
     ],
   },
 ]
 
 /** 시연용: 팀원 초대 대신 눌러서 합류시키는 가짜 친구 */
-export const DEMO_FRIENDS = ['민지', '태현', '수빈', '건우', '나연', '재윤']
+export const DEMO_FRIENDS = ['송민지', '배태현', '백수빈', '남궁건우', '홍나연', '유재윤']
 
 /** 시연용: 링크로 초대받아 들어오는 상대 팀 사람들 */
 export const DEMO_GUESTS = [
-  { name: '수아', dept: '국어국문학과' },
-  { name: '도윤', dept: '국어국문학과' },
-  { name: '예린', dept: '심리학과' },
-  { name: '지호', dept: '국어국문학과' },
-  { name: '유나', dept: '사회학과' },
-  { name: '시우', dept: '심리학과' },
+  { name: '장수아', dept: '국어국문학과' },
+  { name: '최도윤', dept: '국어국문학과' },
+  { name: '서예린', dept: '심리학과' },
+  { name: '오지호', dept: '국어국문학과' },
+  { name: '조유나', dept: '사회학과' },
+  { name: '정시우', dept: '심리학과' },
 ]
 
 /** 시연용: 상대 팀이 채팅에 보내는 자동 답장 */

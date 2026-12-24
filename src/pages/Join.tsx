@@ -1,5 +1,5 @@
 import { Link, useNavigate, useParams, useSearchParams, useLocation } from 'react-router-dom'
-import { genderLabel, joinAsGuest, joinTeam, useApp } from '../lib/store'
+import { genderLabel, joinAsGuest, joinTeam, maskName, useApp } from '../lib/store'
 
 /**
  * 초대 링크로 들어온 화면. 링크 종류 3가지:
@@ -16,15 +16,17 @@ export default function Join() {
   const { user, teams = [] } = useApp()
   const teamName = q.get('t') || '이름 없는 팀'
   const leader = q.get('l') || '친구'
+  // 아직 참여 전이라 초대한 사람 이름은 가려서 보여 줌 (들어가면 채팅방에서 실명)
+  const shown = maskName(leader)
   const kind = q.get('k')
   const guestName = q.get('g') || ''
   const hostGender = q.get('s') === 'F' ? 'F' : 'M'
   const mine = teams.find((t) => t.code === code || t.code === 'g-' + code)
 
   const title =
-    kind === 'six' ? `${leader}님이 6명 과팅/학팅 방에 초대했어요`
-    : kind === 'op' ? `'${teamName}' 팀이 과팅/학팅에 초대했어요`
-    : `${leader}님이 과팅/학팅 팀에 초대했어요`
+    kind === 'six' ? `${shown}님이 6명 과팅·학팅 방에 초대했어요`
+    : kind === 'op' ? `'${teamName}' 팀이 과팅·학팅에 초대했어요`
+    : `${shown}님이 과팅·학팅 팀에 초대했어요`
 
   return (
     <div className="page">
@@ -34,7 +36,7 @@ export default function Join() {
         {kind === 'six' ? (
           <p className="muted">방 이름: <b>{teamName}</b> · 남자 3명 + 여자 3명</p>
         ) : kind === 'op' ? (
-          <p className="muted">팀장 {leader} · 다른 사람 승인 없이, 참여하기를 누르면 바로 단체 채팅방에 들어가요. 먼저 나눈 대화도 볼 수 있어요.</p>
+          <p className="muted">팀장 {shown} · 다른 사람 승인 없이, 참여하기를 누르면 바로 단체 채팅방에 들어가요. 먼저 나눈 대화도 볼 수 있어요.</p>
         ) : (
           <p className="muted">팀 이름: <b>{teamName}</b> · 코드 {code}</p>
         )}

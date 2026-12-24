@@ -10,7 +10,7 @@ export default function Landing() {
     <div className="page">
       <section className="hero">
         <h1>
-          과팅/학팅 인원 모으기,
+          과팅·학팅 인원 모으기,
           <br />
           <span className="accent">링크 하나로 끝.</span>
         </h1>
@@ -34,7 +34,7 @@ export default function Landing() {
       <div className="card soft">
         <b>왜 믿을 수 있나요?</b>
         <p className="muted small">
-          모든 사용자가 학교 메일 인증을 거친 19세 이상(연 나이) 대학생이에요. 실명은 본인 확인에만 쓰이고 상대에게 보이지 않아요. 불편한 팀은 바로 신고·차단할 수 있어요.
+          모든 사용자가 학교 메일 인증을 거친 19세 이상(연 나이) 대학생이에요. 이름은 매칭 전에는 가려서 보이고, 매칭된 채팅방에서만 실명이 보여요. 불편한 팀은 바로 신고·차단할 수 있어요.
         </p>
       </div>
 
