@@ -30,6 +30,8 @@ function migrate(s: AppState & { team?: Team; match?: Match }): AppState {
   }
   delete s.team
   delete s.match
+  // 닉네임을 없애고 실명만 쓰게 바뀜: 예전 데이터는 실명으로 맞춤
+  if (s.user?.realName && s.user.name !== s.user.realName) s.user = { ...s.user, name: s.user.realName }
   return purgeOld(s)
 }
 
@@ -144,7 +146,18 @@ export function markChatPhotoNotice() {
 }
 
 /** 프로필 수정. 학교·이메일·출생연도·성별은 인증과 묶여 있어 여기서 바꾸지 않음 */
-export function updateProfile(patch: Partial<Pick<User, 'name' | 'realName' | 'dept' | 'admissionYear' | 'photo' | 'bio'>>) {
+/**
+ * 이름 가리기: 매칭 전 온라인(상대 팀 찾기·팀 프로필·신청, 참여 전 초대 화면)에서 씀.
+ * 2글자 김O · 3글자 전O환 · 4글자 이상은 첫·끝 글자만 남기고 가운데를 O로
+ */
+export function maskName(n: string) {
+  const c = [...n.trim()]
+  if (c.length <= 1) return n
+  if (c.length === 2) return c[0] + 'O'
+  return c[0] + 'O'.repeat(c.length - 2) + c[c.length - 1]
+}
+
+export function updateProfile(patch: Partial<Pick<User, 'dept' | 'admissionYear' | 'photo' | 'bio'>>) {
   const user = { ...state.user!, ...patch }
   // 내가 들어 있는 팀의 내 정보도 함께 바꿈
   const teams = (state.teams ?? []).map((t) => ({

@@ -17,8 +17,7 @@ const POPULAR_DEPTS = DEPT_OPTS.slice(0, 8)
 export default function Signup() {
   const nav = useNavigate()
   const [params] = useSearchParams()
-  const [realName, setRealName] = useState('')
-  const [name, setName] = useState('')
+  const [name, setName] = useState('') // 실명 (닉네임 없음)
   const [school, setSchool] = useState('')
   const [dept, setDept] = useState('')
   const [admissionYear, setAdmissionYear] = useState(thisYear - 2)
@@ -40,15 +39,15 @@ export default function Signup() {
 
   function submit(e: React.FormEvent) {
     e.preventDefault()
-    if (!realName.trim() || !name.trim() || !dept.trim() || !emailId.trim()) return setError('빈칸을 모두 채워 주세요.')
-    if (!/^[가-힣a-zA-Z\s]{2,20}$/.test(realName.trim())) return setError('이름은 한글이나 영문으로 2~20자 적어 주세요.')
+    if (!name.trim() || !dept.trim() || !emailId.trim()) return setError('빈칸을 모두 채워 주세요.')
+    if (!/^[가-힣a-zA-Z\s]{2,20}$/.test(name.trim())) return setError('이름은 한글이나 영문으로 2~20자 적어 주세요.')
     if (!info) return setError('학교를 목록에서 골라 주세요. 돋보기 칸에 학교 이름을 입력하면 찾을 수 있어요.')
     if (!isAdult(birthYear)) return setError(`19세 이상(연 나이, ${thisYear - 19}년생까지)만 가입할 수 있어요.`)
     if (!emailMatchesSchool(email, domains)) return setError('학교 이메일 주소가 맞는지 확인해 주세요.')
     if (!ag.age || !ag.terms || !ag.privacy) return setError('필수 동의 3개에 체크해 주세요.')
     const now = Date.now()
     const consents = { age: now, terms: now, privacy: now, ...(ag.photo && { photo: now }) }
-    startVerify({ realName: realName.trim(), name: name.trim(), school, dept: dept.trim(), admissionYear, birthYear, gender, email, consents })
+    startVerify({ realName: name.trim(), name: name.trim(), school, dept: dept.trim(), admissionYear, birthYear, gender, email, consents })
     const next = params.get('next')
     nav('/verify' + (next ? `?next=${encodeURIComponent(next)}` : ''))
   }
@@ -58,11 +57,8 @@ export default function Signup() {
       <h2>대학생 인증</h2>
       <p className="muted small">학교 이메일로 재학생임을 확인해요.</p>
 
-      <div className="row">
-        <label>이름 (실명)<input value={realName} onChange={(e) => setRealName(e.target.value)} placeholder="예: 김하늘" maxLength={20} autoComplete="name" /></label>
-        <label>닉네임<input value={name} onChange={(e) => setName(e.target.value)} placeholder="예: 하늘" maxLength={10} /></label>
-      </div>
-      <p className="hint">실명은 본인 확인과 안전 관리(신고 처리)에만 쓰이고 상대에게 보이지 않아요. 상대에게는 닉네임·학교·학과·학번·성별이 보여요.</p>
+      <label>이름 (실명)<input value={name} onChange={(e) => setName(e.target.value)} placeholder="예: 김하늘" maxLength={20} autoComplete="name" /></label>
+      <p className="hint">이름은 한 번만 적어요. 매칭 전 온라인(상대 팀 찾기·팀 프로필·신청)에서는 "전O환"처럼 가려서 보이고, 매칭되거나 초대로 들어간 채팅방에서는 실명 전체가 보여요. 본인 확인과 신고 처리에도 쓰여요.</p>
 
       <label>학교
         <SearchSelect

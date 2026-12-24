@@ -30,7 +30,7 @@ export default function ChatList() {
           <p className="hint">약속 날짜가 지난 채팅방이에요. 약속 날짜로부터 6개월 동안 다시 볼 수 있고, 그 뒤엔 자동으로 지워져요.</p>
           {past.length === 0 && <p className="muted small center">지난 기록이 없어요.</p>}
           {past.map((t) => <Room key={t.id} t={t} past />)}
-          <button className="btn ghost" onClick={addDemoPast}>시연용: 2주 전에 끝난 과팅/학팅 예시 만들기</button>
+          <button className="btn ghost" onClick={addDemoPast}>시연용: 2주 전에 끝난 과팅·학팅 예시 만들기</button>
         </>
       )}
     </div>
